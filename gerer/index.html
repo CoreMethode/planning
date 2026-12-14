@@ -1,0 +1,1561 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gestion GF">
+<link rel="apple-touch-icon" href="../icon.png">
+<link rel="icon" href="../favicon.png">
+<title>Planning Magasin</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#15171c;--mute:#6b7280;--line:#e4e6eb;--soft:#f1f2f5;--acc:#4f46e5;--acc2:#eef2ff;--ok:#059669;--okbg:#d1fae5;--warn:#b45309;--warnbg:#fef3c7;--bad:#b91c1c;--badbg:#fee2e2;}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--panel:#171a20;--ink:#eef0f3;--mute:#9aa1ad;--line:#2a2f38;--soft:#1e222a;--acc:#818cf8;--acc2:#23214a;--okbg:#063b2c;--ok:#34d399;--warnbg:#3b2a06;--warn:#fbbf24;--badbg:#3f1010;--bad:#f87171;}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex}
+button,input,select,textarea{font:inherit;color:inherit}
+aside{width:210px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:18px 10px;-webkit-app-region:drag}
+aside *{-webkit-app-region:no-drag}
+aside .brand{font-weight:700;font-size:16px;padding:20px 10px 14px}
+aside .brand small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+aside nav button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:9px 10px;border-radius:8px;text-align:left;cursor:pointer;color:var(--ink)}
+aside nav button:hover{background:var(--soft)}
+aside nav button.on{background:var(--acc2);color:var(--acc);font-weight:600}
+aside nav .count{margin-left:auto;background:var(--bad);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px;font-weight:700}
+aside .foot{margin-top:auto;padding:10px;font-size:12px;color:var(--mute)}
+main{flex:1;min-width:0;overflow:auto;padding:22px 26px 60px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.top h1{font-size:20px;margin:0 8px 0 0}
+.spacer{flex:1}
+.btn{border:1px solid var(--line);background:var(--panel);padding:7px 12px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:var(--bad)}
+.btn.sm{padding:4px 9px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.pill{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--mute)}
+.pill.dirty{background:var(--warnbg);color:var(--warn);font-weight:600}
+.pill.ok{background:var(--okbg);color:var(--ok)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:15px}
+.muted{color:var(--mute)}
+.small{font-size:12px}
+/* grille */
+.gridwrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+table.grid{border-collapse:collapse;width:100%;min-width:980px}
+.grid th,.grid td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:top;padding:6px}
+.grid th{background:var(--soft);font-weight:600;text-align:left;font-size:13px;position:sticky;top:0}
+.grid th.today{background:var(--acc2);color:var(--acc)}
+.grid td.emp{width:170px;min-width:170px}
+.grid td.emp b{display:flex;align-items:center;gap:7px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.cell{min-height:46px;cursor:pointer;border-radius:6px;padding:2px}
+.cell:hover{background:var(--soft)}
+.cell .add{display:none;color:var(--mute);font-size:12px;text-align:center;padding-top:10px}
+.cell:hover .add{display:block}
+.cell.rest{background:var(--soft)}
+.rest-tag{font-size:12px;font-weight:600;color:var(--mute);padding:2px 2px 4px}.rest-tag.reg{font-weight:400;font-style:italic}
+.cell.leave{background:repeating-linear-gradient(45deg,var(--soft),var(--soft) 6px,transparent 6px,transparent 12px)}
+.leave-tag{font-size:11px;color:var(--warn);font-weight:600}
+.shift{border-radius:6px;padding:4px 6px;margin-bottom:4px;font-size:12.5px;border-left:4px solid;background:var(--soft);cursor:pointer;font-variant-numeric:tabular-nums}
+.shift:hover{filter:brightness(.96)}
+.shift .t{font-weight:600}
+.tag{display:inline-block;font-size:10.5px;font-weight:700;border-radius:4px;padding:0 4px;margin-left:3px}
+.tag.o{background:#fde68a;color:#78350f}.tag.f{background:#c7d2fe;color:#312e81}.tag.hol{background:#fecaca;color:#7f1d1d}
+.shift.absent .t{text-decoration:line-through;opacity:.6}
+.act{font-size:11px;font-weight:600;margin-top:2px}.act.bad{color:var(--bad)}.act.warn{color:var(--warn)}
+.grid tr.sum td{background:var(--soft);font-size:12.5px}
+.grid tr.sum td.lab{font-weight:600}
+.warnline{color:var(--bad);font-weight:600}
+.oktxt{color:var(--ok)}
+.tot{font-size:12px;color:var(--mute);font-weight:400}
+.tot.over{color:var(--bad);font-weight:600}
+.event{font-size:12px;background:#fef9c3;color:#713f12;border-radius:5px;padding:2px 6px;margin-top:3px;cursor:pointer}
+ul.warns{margin:0;padding-left:18px}
+ul.warns li{margin:3px 0}
+ul.warns li.err{color:var(--bad)}
+ul.warns li.info{color:var(--mute)}
+/* formulaires */
+label{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px}
+input[type=text],input[type=time],input[type=date],input[type=number],input[type=email],input[type=url],input[type=password],select,textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+textarea{min-height:130px;resize:vertical}
+.row{display:flex;gap:10px;align-items:flex-end}
+.row>*{flex:1;min-width:0}
+table.list{width:100%;border-collapse:collapse}
+table.list th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:6px;border-bottom:1px solid var(--line)}
+table.list td{padding:6px;border-bottom:1px solid var(--line)}
+table.recap td,table.recap th{font-size:12.5px;white-space:nowrap}table.recap td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.list input[type=text],table.list input[type=number],table.list input[type=time],table.list input[type=date]{padding:5px 7px}
+input[type=color]{width:34px;height:28px;border:0;background:none;padding:0;cursor:pointer}
+/* demandes */
+.req{display:flex;gap:14px;align-items:flex-start}
+.req .body{flex:1}
+.badge{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px}
+.badge.pending{background:var(--warnbg);color:var(--warn)}.badge.approved{background:var(--okbg);color:var(--ok)}.badge.refused{background:var(--badbg);color:var(--bad)}.badge.cancelled{background:var(--soft);color:var(--mute)}
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:50}
+.modal{background:var(--panel);border-radius:14px;padding:20px;width:440px;max-width:94vw;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.modal h2{margin:0 0 6px;font-size:17px}
+.modal .actions{display:flex;gap:8px;margin-top:18px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:4px 10px;font-size:12.5px;cursor:pointer}
+.chips button:hover{border-color:var(--acc)}
+.days{display:flex;gap:4px}
+.days label{margin:0;display:flex;flex-direction:column;align-items:center;font-size:11px;gap:2px;color:var(--ink)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:60}
+.toast.show{opacity:1}
+.toast.err{background:var(--bad);color:#fff}
+.help{background:var(--acc2);border-radius:10px;padding:12px 14px;font-size:13px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:12px}
+aside nav .ic{width:18px;text-align:center}
+.bkdot{display:none}
+/* ---------- iPad / iPhone (v1.6) ---------- */
+@media (display-mode:standalone){ body{padding-top:env(safe-area-inset-top)} }
+@media (pointer:coarse){
+  input,select,textarea{font-size:16px!important}   /* sinon iOS zoome sur chaque champ */
+  .btn{min-height:38px} .btn.sm{min-height:32px}
+  .cell{min-height:56px}
+  input[type=checkbox],input[type=radio]{width:20px;height:20px}
+  .chips button{padding:7px 12px}
+}
+@media (min-width:701px) and (max-width:1000px){ aside{width:168px} main{padding:18px 16px 60px} }
+@media (max-width:700px){
+  body{flex-direction:column-reverse;height:100dvh}
+  aside{width:auto;flex:none;padding:3px 4px calc(3px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--line);overflow-x:auto}
+  aside .brand,aside .foot{display:none}
+  aside nav{display:flex;gap:2px}
+  aside nav button{flex:1 1 0;min-width:0;width:auto;flex-direction:column;gap:0;padding:5px 2px;font-size:10px;position:relative;text-align:center;white-space:nowrap}
+  aside nav .lb[data-s]{font-size:0}aside nav .lb[data-s]::after{content:attr(data-s);font-size:10px}
+  aside nav .ic{font-size:18px;width:auto}
+  aside nav .count{position:absolute;top:1px;right:2px;margin:0;font-size:10px;padding:0 5px}
+  main{padding:12px 12px 24px}
+  .top{gap:6px;margin-bottom:10px}
+  .top h1{font-size:18px;margin-right:2px}
+  .top .muted.small{display:none}
+  #syncBtn{display:none}
+  .pill{font-size:11px}
+  .bkdot{display:inline;font-size:15px}.bkdot.ok{color:var(--ok)}.bkdot.wait{color:var(--mute)}.bkdot.err{color:var(--bad)}
+  .card{padding:12px;overflow-x:auto}
+  .row{flex-wrap:wrap}.row>*{min-width:90px}
+  .modal-bg{align-items:flex-end}
+  .modal{width:100%;max-width:100%;border-radius:16px 16px 0 0;max-height:92dvh;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(76px + env(safe-area-inset-bottom));max-width:92vw;text-align:center;border-radius:14px}
+}
+/* vue téléphone du planning */
+.wk{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}
+.strip button{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:6px 0;display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--mute);position:relative;cursor:pointer}
+.strip button b{font-size:17px;color:var(--ink);line-height:1.2}
+.strip button small{font-size:9.5px}
+.strip button.today b{color:var(--acc)}
+.strip button.on{background:var(--acc);border-color:var(--acc);color:#fff}.strip button.on b{color:#fff}
+.strip i.gap{position:absolute;top:4px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--bad)}
+.prow{display:flex;gap:10px;align-items:flex-start;padding:9px 2px;border-bottom:1px solid var(--line);cursor:pointer;min-height:46px}
+.prow:last-of-type{border-bottom:0}
+.prow .who{width:104px;flex:none;font-weight:600;display:flex;gap:7px;align-items:center;padding-top:4px;overflow:hidden;white-space:nowrap}
+.prow .what{flex:1;min-width:0}
+.prow .shift{margin:0 0 3px}
+.prow .none{color:var(--mute);font-size:12.5px;display:inline-block;padding-top:4px}
+details summary{cursor:pointer;font-weight:600}
+/* verrouillage */
+#lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+.lockbox{text-align:center;width:280px}.lockbox h2{margin:6px 0 0;font-size:19px}
+.lockbox input{text-align:center;font-size:26px!important;letter-spacing:8px;margin:14px 0 10px}
+.lockbox .btn.primary{width:100%}
+@media print{
+  aside,.top .btn,.noprint,#warnCard{display:none!important}
+  body{display:block;background:#fff;color:#000}
+  main{padding:0;overflow:visible}
+  .gridwrap{border:0;overflow:visible}
+  table.grid{min-width:0;font-size:11px}
+  .cell .add{display:none!important}
+  @page{size:A4 landscape;margin:10mm}
+}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand" id="brand">Planning<small>Magasin</small></div>
+  <nav id="nav">
+    <button data-v="planning" class="on"><span class="ic">🗓</span><span>Planning</span></button>
+    <button data-v="requests"><span class="ic">✉️</span><span>Demandes</span> <span class="count" id="reqCount" hidden></span></button>
+    <button data-v="absences"><span class="ic">🌴</span><span>Absences</span></button>
+    <button data-v="payroll"><span class="ic">💶</span><span class="lb" data-s="Paie">Récap paie</span></button>
+    <button data-v="team"><span class="ic">👥</span><span>Équipe</span></button>
+    <button data-v="store"><span class="ic">🏬</span><span>Magasin</span></button>
+    <button data-v="settings"><span class="ic">🔌</span><span>Connexion</span></button>
+  </nav>
+  <div class="foot" id="foot"></div>
+</aside>
+<main id="main"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Données
+   ========================================================= */
+const KEY = 'planning-magasin-v1';
+const COLORS = ['#6366f1','#ec4899','#14b8a6','#f59e0b','#8b5cf6','#ef4444','#10b981','#0ea5e9','#f97316','#84cc16','#d946ef','#64748b'];
+const JOURS = ['Dim.','Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.'];
+const JOURS_L = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+const MOIS = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const TYPES = {conge:'Congé / absence',maladie:'Arrêt maladie',echange:'Échange de créneau',dispo:'Disponible en plus',indispo:'Indisponibilité',autre:'Autre'};
+/* Types d'absence. unit : comment le récap compte les jours (ouvrables = lun.–sam. hors fériés, calendaires = tous les jours) */
+const ABS_TYPES = {
+  conge_paye:{label:'Congé payé',short:'CP',unit:'ouvrables'},
+  rtt:{label:'RTT / récupération',short:'RTT',unit:'ouvrables'},
+  maladie:{label:'Arrêt maladie',short:'Maladie',unit:'calendaires'},
+  accident:{label:'Accident du travail',short:'AT',unit:'calendaires'},
+  sans_solde:{label:'Congé sans solde',short:'Sans solde',unit:'ouvrables'},
+  absence_injustifiee:{label:'Absence injustifiée',short:'Abs. injust.',unit:'ouvrables'},
+  absence_autorisee:{label:'Absence autorisée',short:'Abs. autor.',unit:'ouvrables'},
+  formation:{label:'Formation',short:'Formation',unit:'ouvrables'},
+  evenement:{label:'Congé pour événement familial',short:'Év. familial',unit:'ouvrables'},
+  autre:{label:'Autre absence',short:'Autre',unit:'ouvrables'}
+};
+const STATUS = {pending:'En attente',approved:'Acceptée',refused:'Refusée',cancelled:'Annulée'};
+
+function defaults(){
+  return {
+    settings:{
+      storeName:'Mon magasin',
+      hours:{0:{closed:true,open:'11:00',close:'19:00'},1:{open:'10:00',close:'20:00'},2:{open:'10:00',close:'20:00'},3:{open:'10:00',close:'20:00'},4:{open:'10:00',close:'20:00'},5:{open:'10:00',close:'20:00'},6:{open:'10:00',close:'20:00'}},
+      specialDays:[], minStaff:2, notifyEmail:'', accountantEmail:'',
+      holidaysFR:true, premiums:{sunday:0,holiday:0}, closedHolidays:['Jour de l\'an','Fête du Travail','Noël'],
+      coverage:[{id:'c1',days:[1,2,3,4,5,6],from:'10:00',to:'20:00',min:2}],
+      templates:[{label:'Ouverture',start:'09:30',end:'17:00',breakMin:60},{label:'Fermeture',start:'12:30',end:'20:15',breakMin:60},{label:'Journée',start:'11:00',end:'19:00',breakMin:60},{label:'Matin court',start:'09:30',end:'14:00',breakMin:0}]
+    },
+    employees:[], shifts:[], events:[], absences:[], rest:[],
+    checklists:{
+      opening:['Désactiver l\'alarme','Allumer lumières, écrans et musique','Compter le fond de caisse','Vérifier la propreté et le rangement','Lire les consignes du jour'],
+      closing:['Compter et sécuriser la caisse','Ranger la surface de vente','Vérifier réserve et cabines','Éteindre lumières et écrans','Activer l\'alarme et fermer à clé']
+    },
+    requests:[],
+    config:{apiUrl:'',token:''},
+    meta:{dirty:false,publishedAt:null,lastSync:null,seenRequests:[]}
+  };
+}
+let D = load();
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw){ const d = JSON.parse(raw), base = defaults();
+      for(const k of Object.keys(base)) if(d[k]===undefined) d[k]=base[k];
+      for(const k of Object.keys(base.settings)) if(d.settings[k]===undefined) d.settings[k]=base.settings[k];
+      for(const k of Object.keys(base.meta)) if(d.meta[k]===undefined) d.meta[k]=base.meta[k];
+      if(!d.settings.premiums) d.settings.premiums={sunday:0,holiday:0};
+      // anciens congés acceptés (avant v1.2) → absences
+      d.requests.filter(r=>r.status==='approved'&&r.type==='conge'&&!r.timeFrom&&!d.absences.some(a=>a.requestId===r.id))
+        .forEach(r=>d.absences.push({id:'a'+r.id,empId:r.empId,type:'conge_paye',from:r.dateFrom,to:r.dateTo||r.dateFrom,note:r.message||'',requestId:r.id}));
+      if(!d.settings.coverage||!Array.isArray(d.settings.coverage)) d.settings.coverage=[{id:'c1',days:[0,1,2,3,4,5,6],from:'10:00',to:'20:00',min:+d.settings.minStaff||2}];
+      return d; }
+  }catch(e){ console.error(e); }
+  return defaults();
+}
+function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(D)); return true; }catch(e){ toast('Impossible d\'enregistrer localement : '+e.message,true); return false; } }
+/* Enregistre sur l'appareil tout de suite, puis en ligne quelques secondes après (voir « Sauvegarde en ligne ») */
+function save(dirty){ if(dirty){ D.meta.dirty=true; } persist(); renderFoot(); scheduleBackup(); }
+
+/* =========================================================
+   Utilitaires
+   ========================================================= */
+const $ = (s,el=document)=>el.querySelector(s);
+const $$ = (s,el=document)=>[...el.querySelectorAll(s)];
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const pad = n => String(n).padStart(2,'0');
+const iso = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse = s => { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); };
+const addDays = (s,n) => { const d=parse(s); d.setDate(d.getDate()+n); return iso(d); };
+const todayIso = () => iso(new Date());
+const mondayOf = s => { const d=parse(s); return addDays(s,-((d.getDay()+6)%7)); };
+const toMin = t => { const [h,m]=String(t||'0:0').split(':').map(Number); return h*60+(m||0); };
+const fmtDay = (s,long) => { const d=parse(s); return (long?JOURS_L:JOURS)[d.getDay()]+' '+d.getDate()+' '+MOIS[d.getMonth()]; };
+const fmtH = h => { const m=Math.round(h*60); return Math.floor(m/60)+'h'+(m%60?pad(m%60):''); };
+function shiftHours(s){ let m=toMin(s.end)-toMin(s.start); if(m<0)m+=1440; return Math.max(0,m-(+s.breakMin||0))/60; }
+function shiftSpanMin(s){ let m=toMin(s.end)-toMin(s.start); if(m<0)m+=1440; return m; }
+const emp = id => D.employees.find(e=>e.id===id);
+const activeEmps = () => D.employees.filter(e=>e.active!==false);
+/* Personnes qui apparaissent au planning (hors accès « portail seulement ») */
+const isViewer = e => e && e.kind==='viewer';
+const schedEmps = () => activeEmps().filter(e=>!isViewer(e));
+/* Jours fériés français (métropole) */
+const _hol={};
+function frHolidays(y){
+  if(_hol[y]) return _hol[y];
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+  const em=Math.floor((h+l-7*m+114)/31), ed=((h+l-7*m+114)%31)+1, easter=iso(new Date(y,em-1,ed));
+  return _hol[y]={[y+'-01-01']:'Jour de l\'an',[addDays(easter,1)]:'Lundi de Pâques',[y+'-05-01']:'Fête du Travail',[y+'-05-08']:'Victoire 1945',
+    [addDays(easter,39)]:'Ascension',[addDays(easter,50)]:'Lundi de Pentecôte',[y+'-07-14']:'Fête nationale',[y+'-08-15']:'Assomption',
+    [y+'-11-01']:'Toussaint',[y+'-11-11']:'Armistice',[y+'-12-25']:'Noël'};
+}
+function holidayName(date){ return D.settings.holidaysFR===false?'':(frHolidays(+date.slice(0,4))[date]||''); }
+/* Majoration (%) applicable à une journée et sa catégorie pour le récap */
+function premiumOf(date){
+  const sp=D.settings.specialDays.find(s=>s.date===date), P=D.settings.premiums||{};
+  if(holidayName(date)) return {cat:'holiday',rate:+P.holiday||0};
+  if(sp&&+sp.premium) return {cat:'special',rate:+sp.premium};
+  if(parse(date).getDay()===0) return {cat:'sunday',rate:+P.sunday||0};
+  return {cat:'',rate:0};
+}
+/* Réalisé d'un créneau : statut et heures réellement travaillées */
+const ACT = {ok:'Fait comme prévu',late:'Retard',changed:'Horaires modifiés',absent:'Absent·e'};
+function actualOf(s){
+  const a=s.actual||{}, st=a.status||'ok';
+  if(st==='absent') return {status:st,worked:0,lateMin:0,absType:a.absType||'absence_injustifiee'};
+  if(st==='late'){ const late=+a.lateMin||0; return {status:st,lateMin:late,worked:Math.max(0,shiftHours(s)-late/60)}; }
+  if(st==='changed'){ const t={start:a.start||s.start,end:a.end||s.end,breakMin:a.breakMin??s.breakMin}; return {status:st,lateMin:Math.max(0,toMin(t.start)-toMin(s.start)),worked:shiftHours(t),start:t.start,end:t.end}; }
+  return {status:'ok',worked:shiftHours(s),lateMin:0};
+}
+function dayHours(date){
+  const sp = D.settings.specialDays.find(s=>s.date===date);
+  const hol = holidayName(date);
+  if(sp) return {open:sp.open,close:sp.close,closed:!!sp.closed,label:sp.label||hol,special:true,holiday:hol};
+  const h = D.settings.hours[parse(date).getDay()]||{};
+  return {open:h.open,close:h.close,closed:!!h.closed||(!!hol&&(D.settings.closedHolidays||[]).includes(hol)),label:hol,holiday:hol};
+}
+function roles(s){
+  const h=dayHours(s.date), r=[];
+  if(h.closed) return r;
+  if(h.open && toMin(s.start)<=toMin(h.open)) r.push('O');
+  if(h.close && toMin(s.end)>=toMin(h.close)) r.push('F');
+  return r;
+}
+const RULE_DEFAULTS={off:[],earliest:'',latest:'',maxDays:5,canOpen:true,canClose:true};
+function rulesOf(e){ return {...RULE_DEFAULTS,...(e.rules||{})}; }
+/* Nombre de personnes souhaitées à l'instant t (minutes) d'une journée */
+function demandAt(date,t){
+  const wd=parse(date).getDay(); let m=null;
+  for(const r of D.settings.coverage||[]) if((r.days||[]).includes(wd)&&t>=toMin(r.from)&&t<toMin(r.to)) m=Math.max(m??0,+r.min||0);
+  if(m===null) m=1; // magasin ouvert sans règle : au moins une personne
+  const sp=D.settings.specialDays.find(s=>s.date===date); if(sp&&!sp.closed) m+=(+sp.extra||0);
+  return m;
+}
+/* Créneaux de 15 min où il manque du monde → [{from,to,missing}] */
+function coverageGaps(date,shifts){
+  const h=dayHours(date); if(h.closed||!h.open||!h.close) return [];
+  const out=[]; let cur=null;
+  for(let t=toMin(h.open);t<toMin(h.close);t+=15){
+    const have=shifts.filter(s=>s.date===date&&toMin(s.start)<=t&&toMin(s.end)>t).length;
+    const miss=demandAt(date,t)-have;
+    if(miss>0){ if(cur&&cur.to===t){cur.to=t+15;cur.missing=Math.max(cur.missing,miss);} else { cur={from:t,to:t+15,missing:miss}; out.push(cur);} }
+  }
+  return out;
+}
+const hm = m => pad(Math.floor(m/60))+':'+pad(m%60);
+/* Jours de repos : posés à la main (D.rest) ou habituels (règle « ne travaille jamais le … ») */
+function restOn(empId,date){
+  if((D.rest||[]).some(r=>r.empId===empId&&r.date===date)) return 'manual';
+  const e=emp(empId); if(e&&rulesOf(e).off.includes(parse(date).getDay())&&!dayHours(date).closed) return 'regular';
+  return '';
+}
+function setRest(empId,date,on){
+  D.rest=(D.rest||[]).filter(r=>!(r.empId===empId&&r.date===date));
+  if(on) D.rest.push({id:uid(),empId,date});
+}
+function absenceOn(empId,date){ return (D.absences||[]).find(a=>a.empId===empId&&date>=a.from&&date<=(a.to||a.from)); }
+function fullLeave(empId,date){ return !!absenceOn(empId,date)||D.requests.some(r=>r.empId===empId&&r.status==='approved'&&(r.type==='conge'||r.type==='indispo'||r.type==='maladie')&&!r.timeFrom&&date>=r.dateFrom&&date<=(r.dateTo||r.dateFrom)); }
+function partialLeaves(empId,date){ return D.requests.filter(r=>r.empId===empId&&r.status==='approved'&&(r.type==='conge'||r.type==='indispo')&&r.timeFrom&&date>=r.dateFrom&&date<=(r.dateTo||r.dateFrom)).map(r=>({a:toMin(r.timeFrom),b:r.timeTo?toMin(r.timeTo):1440})); }
+/* Étiquette d'absence / indisponibilité pour la grille */
+function leaveOn(empId,date){
+  const a=absenceOn(empId,date); if(a) return {label:ABS_TYPES[a.type]?.short||'Absent',abs:a};
+  const r=D.requests.find(r=>r.empId===empId && r.status==='approved' && (r.type==='conge'||r.type==='indispo'||r.type==='maladie') && date>=r.dateFrom && date<=(r.dateTo||r.dateFrom));
+  return r?{label:(r.type==='indispo'?'Indispo.':r.type==='maladie'?'Maladie':'Congé')+(r.timeFrom?' '+r.timeFrom+'–'+(r.timeTo||''):'')}:null;
+}
+function toast(msg,err){ const t=$('#toast'); t.textContent=msg; t.className='toast show'+(err?' err':''); clearTimeout(t._h); t._h=setTimeout(()=>t.className='toast',2800); }
+function genPin(){ const used=new Set(D.employees.map(e=>e.pin)); let p; do{ p=String(Math.floor(1000+Math.random()*9000)); }while(used.has(p)); return p; }
+
+/* =========================================================
+   Navigation
+   ========================================================= */
+let view='planning', week=mondayOf(todayIso());
+$$('#nav button').forEach(b=>b.onclick=()=>{ view=b.dataset.v; render(); });
+function render(){
+  $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  $('#brand').innerHTML = esc(D.settings.storeName)+'<small>Planning</small>';
+  ({planning:isPhone()?renderPhonePlanning:renderPlanning,requests:renderRequests,absences:renderAbsences,payroll:renderPayroll,team:renderTeam,store:renderStore,settings:renderSettings})[view]();
+  renderFoot();
+}
+function renderFoot(){
+  const pend = D.requests.filter(r=>r.status==='pending').length;
+  const c=$('#reqCount'); c.hidden=!pend; c.textContent=pend;
+  $('#foot').innerHTML = (D.config.apiUrl?'':'<span class="warnline">Non connecté à Google</span><br>')+
+    (D.meta.publishedAt?'Publié le '+new Date(D.meta.publishedAt).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'Jamais publié')+
+    (D.meta.lastSync?'<br>Synchro '+new Date(D.meta.lastSync).toLocaleTimeString('fr-FR',{timeStyle:'short'}):'')+backupFoot();
+  const pill=$('#pubPill');
+  if(pill){ pill.className='pill '+(D.meta.dirty?'dirty':'ok'); pill.textContent=D.meta.dirty?(isPhone()?'Non publié':'Modifications non publiées'):'À jour'; }
+  const bd=$('#bkDot'); // téléphone : état de la sauvegarde dans la barre du haut
+  if(bd){ const st=!bkOn()?'':bkErr?'err':bkPending()?'wait':'ok'; bd.className='bkdot '+st; bd.textContent=st?'☁︎':'';
+    bd.title=st==='err'?'Sauvegarde en attente (pas de connexion)':st==='wait'?'Sauvegarde…':st?'Sauvegardé':''; }
+}
+function topBar(title,extra=''){
+  return `<div class="top"><h1>${title}</h1>${extra}<span class="spacer"></span>
+    <span class="bkdot" id="bkDot"></span><span class="pill" id="pubPill"></span>
+    <button class="btn" id="syncBtn" title="Récupérer les nouvelles demandes">↻ Synchroniser</button>
+    <button class="btn primary" id="pubBtn">Publier</button></div>`;
+}
+function bindTop(){ $('#pubBtn').onclick=publish; $('#syncBtn').onclick=()=>sync(true); }
+
+/* =========================================================
+   Vue Planning
+   ========================================================= */
+function weekDays(){ return [...Array(7)].map((_,i)=>addDays(week,i)); }
+function renderPlanning(){
+  const days=weekDays(), today=todayIso(), emps=schedEmps();
+  const ws=shiftsIn(days[0],days[6]);
+  let h=topBar('Planning',`
+    <button class="btn" id="prevW">‹</button>
+    <strong>Semaine du ${esc(fmtDay(days[0]))} au ${esc(fmtDay(days[6]))} ${parse(days[6]).getFullYear()}</strong>
+    <button class="btn" id="nextW">›</button>
+    <button class="btn sm" id="todayW">Cette semaine</button>`);
+  h+=`<div class="top noprint" style="margin-top:-6px">
+    <button class="btn sm primary" id="autoW">✨ Proposer un planning</button>
+    <button class="btn sm" id="restW" title="Marque en repos chaque jour ouvert où une personne n'a ni créneau ni absence">🛌 Jours libres → repos</button>
+    <button class="btn sm" id="copyW">Copier la semaine précédente</button>
+    <button class="btn sm" id="clearW">Vider la semaine</button>
+    <button class="btn sm" id="printW">Imprimer</button>
+    <span class="muted small">Cliquez dans une case pour ajouter un créneau, sur un créneau pour le modifier. <span class="tag o">O</span> ouvre · <span class="tag f">F</span> ferme.</span></div>`;
+  if(!emps.length){
+    h+=`<div class="card help">Commencez par ajouter l'équipe dans <b>Équipe</b> et les horaires dans <b>Magasin</b>.</div>`;
+  }
+  h+=`<div class="gridwrap"><table class="grid"><thead><tr><th>Équipe</th>`;
+  days.forEach(d=>{ const dh=dayHours(d);
+    const pr=premiumOf(d);
+    h+=`<th class="${d===today?'today':''}">${esc(fmtDay(d))}${dh.holiday?' <span class="tag hol" title="Jour férié">férié</span>':''}<div class="small muted" style="font-weight:400">${dh.closed?'Fermé':esc(dh.open)+'–'+esc(dh.close)}${dh.label?' · '+esc(dh.label):''}${pr.rate?` · <b>+${pr.rate} %</b>`:''}</div></th>`; });
+  h+=`</tr></thead><tbody>`;
+  emps.forEach(e=>{
+    const tot=ws.filter(s=>s.empId===e.id).reduce((a,s)=>a+actualOf(s).worked,0), tgt=weeklyTarget(e,days);
+    const over=e.contractHours && tot>tgt+0.01;
+    h+=`<tr><td class="emp"><b><span class="dot" style="background:${esc(e.color)}"></span>${esc(e.name)}</b>
+      <span class="tot ${over?'over':''}">${fmtH(tot)}${e.contractHours?' / '+fmtH(tgt)+(tgt<e.contractHours-0.01?' <span title="Absences déduites">(abs.)</span>':''):''}</span></td>`;
+    days.forEach(d=>{
+      const lv=leaveOn(e.id,d);
+      const list=ws.filter(s=>s.empId===e.id&&s.date===d).sort((a,b)=>a.start.localeCompare(b.start));
+      const rs=!lv&&!dayHours(d).closed?restOn(e.id,d):'';
+      h+=`<td><div class="cell ${lv?'leave':''} ${rs&&!list.length?'rest':''}" data-emp="${esc(e.id)}" data-date="${d}" ${rs==='manual'?'data-rest="1"':''}>`+
+        (lv?`<div class="leave-tag">${esc(lv.label)}</div>`:'')+
+        (rs==='manual'?`<div class="rest-tag">🛌 Repos</div>`:rs==='regular'&&!list.length?`<div class="rest-tag reg" title="Jour où ${esc(e.name)} ne travaille jamais (règles)">Repos habituel</div>`:'')+
+        list.map(s=>shiftChip(s,e)).join('')+
+        `<div class="add">＋</div></div></td>`;
+    });
+    h+=`</tr>`;
+  });
+  // lignes de synthèse
+  const sum=(lab,fn)=>{ h+=`<tr class="sum"><td class="lab">${lab}</td>`+days.map(d=>`<td>${fn(d)}</td>`).join('')+`</tr>`; };
+  sum('☀︎ Ouverture',d=>{ if(dayHours(d).closed) return '<span class="muted">—</span>'; const n=ws.filter(s=>s.date===d&&roles(s).includes('O')).map(s=>esc(emp(s.empId)?.name)); return n.length?n.join(', '):'<span class="warnline">⚠ personne</span>'; });
+  sum('☾ Fermeture',d=>{ if(dayHours(d).closed) return '<span class="muted">—</span>'; const n=ws.filter(s=>s.date===d&&roles(s).includes('F')).map(s=>esc(emp(s.empId)?.name)); return n.length?n.join(', '):'<span class="warnline">⚠ personne</span>'; });
+  sum('Effectif',d=>{ if(dayHours(d).closed) return '<span class="muted">—</span>'; const n=new Set(ws.filter(s=>s.date===d).map(s=>s.empId)).size; const g=coverageGaps(d,ws);
+      return `${n} pers.`+g.map(x=>`<div class="warnline small">−${x.missing} de ${hm(x.from)} à ${hm(x.to)}</div>`).join(''); });
+  sum('Heures',d=>fmtH(ws.filter(s=>s.date===d).reduce((a,s)=>a+shiftHours(s),0)));
+  sum('📌 Notes',d=>D.events.filter(ev=>ev.date===d).map(ev=>`<div class="event" data-ev="${esc(ev.id)}">${esc(ev.title)}</div>`).join('')+`<button class="btn sm noprint" data-addev="${d}" style="margin-top:3px">＋</button>`);
+  h+=`</tbody></table></div>`;
+  const W=weekWarnings(days,ws);
+  h+=`<div class="card" id="warnCard" style="margin-top:14px"><h3>Points d'attention ${W.length?'('+W.length+')':''}</h3>`+
+    (W.length?`<ul class="warns">${W.map(w=>`<li class="${w.lvl}">${w.msg}</li>`).join('')}</ul>`:'<span class="oktxt">✓ Rien à signaler cette semaine.</span>')+
+    `<p class="small muted" style="margin:10px 0 0">Contrôles indicatifs (Code du travail : 10 h/jour, 11 h de repos entre deux journées, 48 h/semaine, pause de 20 min dès 6 h). Vérifiez votre convention collective.</p></div>`;
+  $('#main').innerHTML=h; bindTop(); renderFoot();
+  $('#prevW').onclick=()=>{week=addDays(week,-7);render();};
+  $('#nextW').onclick=()=>{week=addDays(week,7);render();};
+  $('#todayW').onclick=()=>{week=mondayOf(todayIso());render();};
+  $('#printW').onclick=()=>window.print();
+  $('#copyW').onclick=copyPrevWeek;
+  $('#autoW').onclick=openAutoPlan;
+  $('#clearW').onclick=()=>{ const rw=(D.rest||[]).filter(r=>r.date>=days[0]&&r.date<=days[6]); if(!ws.length&&!rw.length) return;
+    if(confirm(`Supprimer les ${ws.length} créneau(x) et ${rw.length} repos de cette semaine ?`)){ const ids=new Set(ws.map(s=>s.id)); D.shifts=D.shifts.filter(s=>!ids.has(s.id)); D.rest=(D.rest||[]).filter(r=>!rw.includes(r)); save(true); render(); } };
+  $$('.cell').forEach(c=>c.onclick=ev=>{ const sh=ev.target.closest('.shift'); if(sh) editShift(D.shifts.find(s=>s.id===sh.dataset.shift)); else if(c.dataset.rest) editRest(c.dataset.emp,c.dataset.date); else editShift(null,c.dataset.emp,c.dataset.date); });
+  $('#restW').onclick=markFreeAsRest;
+  $$('[data-addev]').forEach(b=>b.onclick=()=>editEvent(null,b.dataset.addev));
+  $$('[data-ev]').forEach(b=>b.onclick=()=>editEvent(D.events.find(e=>e.id===b.dataset.ev)));
+}
+function shiftChip(s,e){
+  const r=roles(s), A=actualOf(s);
+  const mark=A.status==='absent'?`<div class="act bad">✕ ${esc(ABS_TYPES[A.absType]?.short||'Absent')}</div>`:A.status==='late'?`<div class="act warn">⏱ retard ${A.lateMin} min</div>`:A.status==='changed'?`<div class="act">✎ fait ${esc(A.start)}–${esc(A.end)}</div>`:'';
+  return `<div class="shift ${A.status==='absent'?'absent':''}" data-shift="${esc(s.id)}" style="border-color:${esc(e.color)}"><span class="t">${esc(s.start)}–${esc(s.end)}</span>${r.includes('O')?'<span class="tag o">O</span>':''}${r.includes('F')?'<span class="tag f">F</span>':''}${mark}${s.note?`<div class="small muted">${esc(s.note)}</div>`:''}</div>`;
+}
+function markFreeAsRest(){
+  const days=weekDays(), ws=shiftsIn(days[0],days[6]);
+  let n=0; schedEmps().forEach(e=>days.forEach(d=>{ if(dayHours(d).closed||fullLeave(e.id,d)||restOn(e.id,d)==='manual') return;
+    if(!ws.some(s=>s.empId===e.id&&s.date===d)){ setRest(e.id,d,true); n++; } }));
+  if(!n){ toast('Aucun jour libre à marquer.'); return; }
+  save(true); render(); toast(`${n} jour(s) marqué(s) en repos.`);
+}
+
+/* ---------- Planning sur téléphone (v1.6) : bandeau de la semaine + journée par personne ---------- */
+const isPhone=()=>window.matchMedia('(max-width:700px)').matches;
+let phoneDay=todayIso();
+function renderPhonePlanning(){
+  const days=weekDays(), today=todayIso(); if(!days.includes(phoneDay)) phoneDay=days.includes(today)?today:days[0];
+  const d=phoneDay, ws=shiftsIn(days[0],days[6]), emps=schedEmps(), dh=dayHours(d), dayShifts=ws.filter(s=>s.date===d);
+  let h=topBar('Planning');
+  h+=`<div class="wk"><button class="btn sm" id="prevW" aria-label="Semaine précédente">‹</button><b>${esc(fmtDay(days[0]))} – ${esc(fmtDay(days[6]))}</b>
+    ${days.includes(today)?'':'<button class="btn sm" id="todayW">Auj.</button>'}<button class="btn sm" id="nextW" aria-label="Semaine suivante">›</button></div>`;
+  h+=`<div class="strip">`+days.map(x=>{ const cl=dayHours(x).closed, n=new Set(ws.filter(s=>s.date===x).map(s=>s.empId)).size, g=!cl&&ws.some(s=>s.date===x)&&coverageGaps(x,ws).length;
+    return `<button data-pday="${x}" class="${x===d?'on':''} ${x===today?'today':''}"><span>${JOURS[parse(x).getDay()]}</span><b>${parse(x).getDate()}</b><small>${cl?'fermé':n+' pers.'}</small>${g?'<i class="gap"></i>':''}</button>`; }).join('')+`</div>`;
+  if(!emps.length) h+=`<div class="card help">Ajoutez d'abord l'équipe dans l'onglet <b>Équipe</b>.</div>`;
+  h+=`<div class="card"><h3 style="margin-bottom:2px">${esc(fmtDay(d,true))}${dh.holiday?' <span class="tag hol">férié</span>':''}</h3>
+    <div class="muted small" style="margin-bottom:6px">${dh.closed?'Magasin fermé':'Magasin '+esc(dh.open)+'–'+esc(dh.close)}${dh.label?' · '+esc(dh.label):''}${premiumOf(d).rate?' · <b>+'+premiumOf(d).rate+' %</b>':''}</div>`;
+  if(!dh.closed&&dayShifts.length){
+    if(!dayShifts.some(s=>roles(s).includes('O'))) h+=`<div class="warnline small">⚠ Personne à l'ouverture (${esc(dh.open)})</div>`;
+    if(!dayShifts.some(s=>roles(s).includes('F'))) h+=`<div class="warnline small">⚠ Personne à la fermeture (${esc(dh.close)})</div>`;
+    coverageGaps(d,ws).forEach(x=>h+=`<div class="warnline small">⚠ Il manque ${x.missing} pers. de ${hm(x.from)} à ${hm(x.to)}</div>`);
+  }
+  D.events.filter(ev=>ev.date===d).forEach(ev=>h+=`<div class="event" data-ev="${esc(ev.id)}">📌 ${esc(ev.title)}</div>`);
+  h+=emps.map(e=>{
+    const lv=leaveOn(e.id,d), list=dayShifts.filter(s=>s.empId===e.id).sort((a,b)=>a.start.localeCompare(b.start)), rs=!lv&&!dh.closed?restOn(e.id,d):'';
+    const none=lv?`<span class="leave-tag" style="display:inline-block;padding-top:4px">${esc(lv.label)}</span>`:rs==='manual'?'<span class="none">🛌 Repos</span>':rs==='regular'?'<span class="none"><i>Repos habituel</i></span>':`<span class="none">${dh.closed?'':'＋'}</span>`;
+    return `<div class="prow" data-emp="${esc(e.id)}" ${rs==='manual'&&!list.length?'data-rest="1"':''}><div class="who"><span class="dot" style="background:${esc(e.color)}"></span>${esc(e.name)}</div>
+      <div class="what">${list.length?list.map(s=>shiftChip(s,e)).join('')+(lv?`<div class="leave-tag">${esc(lv.label)}</div>`:''):none}</div></div>`; }).join('');
+  h+=`<div class="top" style="margin:12px 0 0"><button class="btn primary" id="pAdd">＋ Créneau</button><button class="btn" id="pNote">📌 Note</button></div></div>`;
+  const W=weekWarnings(days,ws);
+  h+=`<div class="card"><h3>Toute la semaine</h3><div class="top" style="margin:0"><button class="btn sm primary" id="autoW">✨ Proposer un planning</button><button class="btn sm" id="copyW">Copier la sem. précédente</button><button class="btn sm" id="restW">🛌 Jours libres → repos</button></div>
+    ${W.length?`<details style="margin-top:12px"><summary>Points d'attention (${W.length})</summary><ul class="warns" style="margin-top:6px">${W.map(w=>`<li class="${w.lvl}">${w.msg}</li>`).join('')}</ul></details>`:'<p class="oktxt small" style="margin:12px 0 0">✓ Rien à signaler cette semaine.</p>'}</div>`;
+  $('#main').innerHTML=h; bindTop(); renderFoot();
+  $('#prevW').onclick=()=>{ week=addDays(week,-7); phoneDay=addDays(phoneDay,-7); render(); };
+  $('#nextW').onclick=()=>{ week=addDays(week,7); phoneDay=addDays(phoneDay,7); render(); };
+  if($('#todayW')) $('#todayW').onclick=()=>{ week=mondayOf(today); phoneDay=today; render(); };
+  $$('[data-pday]').forEach(b=>b.onclick=()=>{ phoneDay=b.dataset.pday; render(); });
+  $$('.prow').forEach(r=>r.onclick=ev=>{ const sh=ev.target.closest('.shift');
+    if(sh) editShift(D.shifts.find(s=>s.id===sh.dataset.shift)); else if(r.dataset.rest) editRest(r.dataset.emp,d); else if(!dh.closed) editShift(null,r.dataset.emp,d); });
+  $$('[data-ev]').forEach(b=>b.onclick=()=>editEvent(D.events.find(e=>e.id===b.dataset.ev)));
+  $('#pAdd').onclick=()=>{ if(!emps.length){ toast('Ajoutez d\'abord l\'équipe.',true); return; } editShift(null,emps[0].id,d); };
+  $('#pNote').onclick=()=>editEvent(null,d);
+  $('#autoW').onclick=openAutoPlan; $('#copyW').onclick=copyPrevWeek; $('#restW').onclick=markFreeAsRest;
+}
+function shiftsIn(a,b){ const ids=new Set(schedEmps().map(e=>e.id)); return D.shifts.filter(s=>s.date>=a&&s.date<=b&&ids.has(s.empId)); }
+function minCoverage(d,ws){
+  const h=dayHours(d); if(h.closed||!h.open||!h.close) return {min:99};
+  let min=99,at='';
+  for(let t=toMin(h.open);t<toMin(h.close);t+=15){
+    const n=ws.filter(s=>s.date===d&&toMin(s.start)<=t&&toMin(s.end)>t).length;
+    if(n<min){min=n;at=pad(Math.floor(t/60))+':'+pad(t%60);}
+  }
+  return {min,at};
+}
+function weekWarnings(days,ws){
+  const W=[], add=(lvl,msg)=>W.push({lvl,msg});
+  schedEmps().forEach(e=>{
+    const n=esc(e.name);
+    const mine=D.shifts.filter(s=>s.empId===e.id&&s.date>=addDays(days[0],-1)&&s.date<=days[6]).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+    const inW=mine.filter(s=>s.date>=days[0]);
+    let tot=0; const perDay={};
+    inW.forEach(s=>{ const hh=shiftHours(s); tot+=hh; perDay[s.date]=(perDay[s.date]||0)+hh;
+      if(shiftHours(s)>=6 && (+s.breakMin||0)<20) add('err',`${n} — ${fmtDay(s.date)} : ${fmtH(hh)} travaillées sans pause d'au moins 20 min.`);
+      if((fullLeave(e.id,s.date)&&actualOf(s).status!=='absent')||partialLeaves(e.id,s.date).some(p=>toMin(s.start)<p.b&&toMin(s.end)>p.a)) add('err',`${n} — ${fmtDay(s.date)} : créneau prévu alors qu'un congé / une indisponibilité a été accepté(e).`);
+    });
+    Object.entries(perDay).forEach(([d,hh])=>{ if(hh>10) add('err',`${n} — ${fmtDay(d)} : ${fmtH(hh)} dans la journée (max. 10 h).`); });
+    for(let i=1;i<mine.length;i++){
+      const a=mine[i-1],b=mine[i]; if(a.date===b.date) continue;
+      const endA=parse(a.date).getTime()+ (toMin(a.start)+shiftSpanMin(a))*60000;
+      const startB=parse(b.date).getTime()+toMin(b.start)*60000;
+      const rest=(startB-endA)/3600000;
+      if(rest<11) add('err',`${n} — seulement ${fmtH(rest)} de repos entre ${fmtDay(a.date)} et ${fmtDay(b.date)} (min. 11 h).`);
+    }
+    const tgt=weeklyTarget(e,days), lv=tgt<(+e.contractHours||0)-0.01?' (congés déduits)':'';
+    if(tot>48) add('err',`${n} : ${fmtH(tot)} sur la semaine (max. 48 h).`);
+    else if(e.contractHours && tot>tgt+0.01) add('warn',`${n} : ${fmtH(tot)} pour ${fmtH(tgt)} attendues${lv} (+${fmtH(tot-tgt)} d'heures complémentaires/supplémentaires).`);
+    else if(e.contractHours && inW.length && tot<tgt-0.01) add('info',`${n} : ${fmtH(tot)} planifiées sur ${fmtH(tgt)} attendues${lv}.`);
+    if(Object.keys(perDay).length>=7) add('err',`${n} travaille 7 jours sur 7 (repos hebdomadaire obligatoire).`);
+    const R=rulesOf(e);
+    if(Object.keys(perDay).length>R.maxDays&&Object.keys(perDay).length<7) add('warn',`${n} : ${Object.keys(perDay).length} jours travaillés (max. souhaité ${R.maxDays}).`);
+    inW.forEach(s=>{ const wd=parse(s.date).getDay(), r=roles(s);
+      if(restOn(e.id,s.date)==='manual') add('warn',`${n} — ${fmtDay(s.date)} : créneau prévu sur un jour marqué en repos.`);
+      if(R.off.includes(wd)) add('warn',`${n} — ${fmtDay(s.date)} : prévu un ${JOURS_L[wd].toLowerCase()}, jour où ${n} n'est pas disponible.`);
+      if(R.earliest&&toMin(s.start)<toMin(R.earliest)) add('warn',`${n} — ${fmtDay(s.date)} : commence avant ${esc(R.earliest)}.`);
+      if(R.latest&&toMin(s.end)>toMin(R.latest)) add('warn',`${n} — ${fmtDay(s.date)} : finit après ${esc(R.latest)}.`);
+      if(!R.canOpen&&r.includes('O')) add('warn',`${n} — ${fmtDay(s.date)} : ouvre le magasin alors que ce n'est pas prévu pour ${n}.`);
+      if(!R.canClose&&r.includes('F')) add('warn',`${n} — ${fmtDay(s.date)} : ferme le magasin alors que ce n'est pas prévu pour ${n}.`);
+    });
+  });
+  days.forEach(d=>{ const h=dayHours(d); if(h.closed) return;
+    const dd=ws.filter(s=>s.date===d); if(!dd.length) return;
+    if(!dd.some(s=>roles(s).includes('O'))) add('warn',`${fmtDay(d)} : personne n'est prévu à l'ouverture (${esc(h.open)}).`);
+    if(!dd.some(s=>roles(s).includes('F'))) add('warn',`${fmtDay(d)} : personne n'est prévu à la fermeture (${esc(h.close)}).`);
+    coverageGaps(d,ws).forEach(x=>add('warn',`${fmtDay(d)} : il manque ${x.missing} personne(s) de ${hm(x.from)} à ${hm(x.to)}.`));
+  });
+  const pend=D.requests.filter(r=>r.status==='pending'&&r.dateFrom<=days[6]&&(r.dateTo||r.dateFrom)>=days[0]).length;
+  if(pend) add('warn',`${pend} demande(s) en attente concernent cette semaine → onglet Demandes.`);
+  const order={err:0,warn:1,info:2}; W.sort((a,b)=>order[a.lvl]-order[b.lvl]);
+  W.forEach(w=>{ if(w.lvl==='warn') w.lvl=''; });
+  return W;
+}
+function copyPrevWeek(){
+  const days=weekDays(), prev=shiftsIn(addDays(days[0],-7),addDays(days[6],-7)), cur=shiftsIn(days[0],days[6]);
+  if(!prev.length){ toast('La semaine précédente est vide.'); return; }
+  if(cur.length && !confirm('Cette semaine contient déjà des créneaux. Les remplacer par ceux de la semaine précédente ?')) return;
+  const ids=new Set(cur.map(s=>s.id)); D.shifts=D.shifts.filter(s=>!ids.has(s.id));
+  prev.filter(s=>!dayHours(addDays(s.date,7)).closed).forEach(s=>D.shifts.push({...s,id:uid(),date:addDays(s.date,7)})); // pas de créneau un jour fermé (férié…)
+  const pr=(D.rest||[]).filter(r=>r.date>=addDays(days[0],-7)&&r.date<=addDays(days[6],-7));
+  D.rest=(D.rest||[]).filter(r=>!(r.date>=days[0]&&r.date<=days[6]));
+  pr.forEach(r=>D.rest.push({id:uid(),empId:r.empId,date:addDays(r.date,7)}));
+  save(true); render(); toast(`${prev.length} créneaux${pr.length?' et '+pr.length+' repos':''} copiés.`);
+}
+
+/* ---------- Modale créneau ---------- */
+function modal(html,onMount){
+  const bg=document.createElement('div'); bg.className='modal-bg'; bg.innerHTML=`<div class="modal">${html}</div>`;
+  document.body.appendChild(bg);
+  const close=()=>bg.remove();
+  bg.addEventListener('mousedown',e=>{ if(e.target===bg) close(); });
+  document.addEventListener('keydown',function k(e){ if(e.key==='Escape'){close();document.removeEventListener('keydown',k);} });
+  onMount(bg,close);
+  const f=bg.querySelector('input,select'); if(f) f.focus();
+}
+function editShift(s,empId,date){
+  const isNew=!s; const tpl=D.settings.templates;
+  s = s || {id:uid(),empId,date,start:tpl[0]?.start||'10:00',end:tpl[0]?.end||'18:00',breakMin:tpl[0]?.breakMin??60,note:''};
+  const d0=parse(s.date).getDay();
+  modal(`<h2>${isNew?'Nouveau créneau':'Modifier le créneau'}</h2>
+    <div class="muted">${esc(fmtDay(s.date,true))} · ${(()=>{const h=dayHours(s.date);return h.closed?'magasin fermé':'magasin '+esc(h.open)+'–'+esc(h.close);})()}</div>
+    ${tpl.length?`<label>Modèles</label><div class="chips">${tpl.map((t,i)=>`<button data-t="${i}">${esc(t.label)} <span class="muted">${esc(t.start)}–${esc(t.end)}</span></button>`).join('')}</div>`:''}
+    <label>Employé·e</label><select id="m-emp">${schedEmps().map(e=>`<option value="${esc(e.id)}" ${e.id===s.empId?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+    <div class="row"><div><label>Date</label><input type="date" id="m-date" value="${s.date}"></div></div>
+    <div class="row"><div><label>Début</label><input type="time" id="m-start" value="${esc(s.start)}" step="300"></div><div><label>Fin</label><input type="time" id="m-end" value="${esc(s.end)}" step="300"></div><div><label>Pause (min)</label><input type="number" id="m-break" min="0" step="5" value="${+s.breakMin||0}"></div></div>
+    <div class="muted small" id="m-info" style="margin-top:6px"></div>
+    <label>Note (visible par l'équipe)</label><input type="text" id="m-note" maxlength="120" value="${esc(s.note)}" placeholder="ex. réception livraison, formation…">
+    ${!isNew?realiseBlock(s):''}
+    ${isNew?`<label>Répéter aussi le même horaire</label><div class="days">${[1,2,3,4,5,6,0].map(k=>`<label><input type="checkbox" value="${k}" ${k===d0?'checked disabled':''}>${JOURS[k]}</label>`).join('')}</div>`:''}
+    <div class="actions">${isNew?'<button class="btn" id="m-rest" title="Marque ce jour (et les jours cochés) en repos">🛌 Repos</button>':'<button class="btn danger" id="m-del">Supprimer</button>'}<span class="spacer"></span><button class="btn" id="m-cancel">Annuler</button><button class="btn primary" id="m-ok">${isNew?'Ajouter':'Enregistrer'}</button></div>`,
+  (bg,close)=>{
+    const info=()=>{ const t={start:$('#m-start',bg).value,end:$('#m-end',bg).value,breakMin:$('#m-break',bg).value}; if(!t.start||!t.end) return; $('#m-info',bg).textContent=fmtH(shiftHours(t))+' travaillées'+(shiftHours(t)>=6&&(+t.breakMin||0)<20?' — ⚠ pause de 20 min minimum dès 6 h':''); };
+    ['#m-start','#m-end','#m-break'].forEach(q=>$(q,bg).oninput=info); info();
+    $$('[data-t]',bg).forEach(b=>b.onclick=()=>{ const t=tpl[b.dataset.t]; $('#m-start',bg).value=t.start; $('#m-end',bg).value=t.end; $('#m-break',bg).value=t.breakMin||0; info(); });
+    $('#m-cancel',bg).onclick=close;
+    if(!isNew){ const st=$('#x-status',bg); const syncX=()=>$$('[data-x]',bg).forEach(el=>el.hidden=el.dataset.x!==st.value); st.onchange=syncX; syncX(); }
+    if(!isNew) $('#m-del',bg).onclick=()=>{ D.shifts=D.shifts.filter(x=>x.id!==s.id); save(true); close(); render(); };
+    if(isNew) $('#m-rest',bg).onclick=()=>{
+      const id=$('#m-emp',bg).value, date=$('#m-date',bg).value, mon=mondayOf(date); if(!id||!date) return;
+      const dates=[date,...$$('.days input:checked:not(:disabled)',bg).map(cb=>addDays(mon,(+cb.value+6)%7))];
+      dates.forEach(d=>setRest(id,d,true)); save(true); close(); render();
+      toast(dates.length>1?`${dates.length} jours de repos pour ${emp(id)?.name}.`:`${emp(id)?.name} en repos ce jour-là.`);
+    };
+    $('#m-ok',bg).onclick=()=>{
+      const v={empId:$('#m-emp',bg).value,date:$('#m-date',bg).value,start:$('#m-start',bg).value,end:$('#m-end',bg).value,breakMin:Math.max(0,+$('#m-break',bg).value||0),note:$('#m-note',bg).value.trim()};
+      if(!v.empId||!v.date||!v.start||!v.end){ toast('Complétez employé, date et horaires.',true); return; }
+      if(toMin(v.end)<=toMin(v.start)){ toast('La fin doit être après le début.',true); return; }
+      if(isNew){
+        setRest(v.empId,v.date,false);
+        D.shifts.push({id:s.id,...v});
+        const mon=mondayOf(v.date);
+        $$('.days input:checked:not(:disabled)',bg).forEach(cb=>{ const k=+cb.value; const d=addDays(mon,(k+6)%7); if(d!==v.date){ setRest(v.empId,d,false); D.shifts.push({id:uid(),...v,date:d}); } });
+      } else {
+        const st=$('#x-status',bg).value, act={status:st};
+        if(st==='late') act.lateMin=Math.max(0,+$('#x-late',bg).value||0);
+        if(st==='changed'){ act.start=$('#x-start',bg).value; act.end=$('#x-end',bg).value; act.breakMin=Math.max(0,+$('#x-break',bg).value||0); }
+        if(st==='absent') act.absType=$('#x-abs',bg).value;
+        const note=$('#x-note',bg).value.trim(); if(note) act.note=note;
+        v.actual=(st==='ok'&&!note)?undefined:act;
+        Object.assign(D.shifts.find(x=>x.id===s.id),v);
+      }
+      save(true); close(); render();
+    };
+  });
+}
+function editRest(empId,date){
+  const e=emp(empId);
+  modal(`<h2>🛌 Repos</h2><div class="muted">${esc(e?.name||'')} · ${esc(fmtDay(date,true))}</div>
+    <p>Ce jour est marqué en repos : il s'affiche sur le planning et sur le téléphone de l'équipe, et la proposition automatique n'y place personne.</p>
+    <div class="actions"><button class="btn danger" id="r-del">Retirer le repos</button><span class="spacer"></span><button class="btn" id="r-shift">Mettre un créneau à la place</button><button class="btn primary" id="r-close">OK</button></div>`,
+  (bg,close)=>{
+    $('#r-close',bg).onclick=close;
+    $('#r-del',bg).onclick=()=>{ setRest(empId,date,false); save(true); close(); render(); };
+    $('#r-shift',bg).onclick=()=>{ close(); editShift(null,empId,date); };
+  });
+}
+function realiseBlock(s){
+  const a=s.actual||{}, st=a.status||'ok', future=s.date>todayIso();
+  return `<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:6px"><b>Réalisé</b> <span class="small muted">${future?'(à compléter le jour venu)':'retards, absences, horaires réels — utilisés pour le récap paie'}</span>
+    <label>Statut</label><select id="x-status">${Object.entries(ACT).map(([k,l])=>`<option value="${k}" ${k===st?'selected':''}>${l}</option>`).join('')}</select>
+    <div data-x="late"><label>Minutes de retard</label><input type="number" id="x-late" min="0" step="5" value="${+a.lateMin||''}"></div>
+    <div data-x="changed" class="row"><div><label>Arrivée réelle</label><input type="time" id="x-start" value="${esc(a.start||s.start)}"></div><div><label>Départ réel</label><input type="time" id="x-end" value="${esc(a.end||s.end)}"></div><div><label>Pause (min)</label><input type="number" id="x-break" min="0" step="5" value="${a.breakMin??s.breakMin??0}"></div></div>
+    <div data-x="absent"><label>Motif</label><select id="x-abs">${Object.entries(ABS_TYPES).map(([k,t])=>`<option value="${k}" ${k===(a.absType||'absence_injustifiee')?'selected':''}>${t.label}</option>`).join('')}</select>
+      <div class="small muted" style="margin-top:4px">Pour plusieurs jours (arrêt maladie, vacances), utilisez plutôt l'onglet Absences.</div></div>
+    <label>Commentaire interne</label><input type="text" id="x-note" maxlength="160" value="${esc(a.note||'')}" placeholder="non visible par l'équipe"></div>`;
+}
+function editEvent(ev,date){
+  const isNew=!ev; ev=ev||{id:uid(),date,title:''};
+  modal(`<h2>${isNew?'Nouvelle note':'Modifier la note'}</h2><div class="muted">Visible par toute l'équipe sur la journée (livraison, inventaire, visite, soldes…)</div>
+    <label>Date</label><input type="date" id="e-date" value="${ev.date}"><label>Texte</label><input type="text" id="e-title" maxlength="120" value="${esc(ev.title)}">
+    <div class="actions">${isNew?'':'<button class="btn danger" id="e-del">Supprimer</button>'}<span class="spacer"></span><button class="btn" id="e-cancel">Annuler</button><button class="btn primary" id="e-ok">OK</button></div>`,
+  (bg,close)=>{
+    $('#e-cancel',bg).onclick=close;
+    if(!isNew) $('#e-del',bg).onclick=()=>{ D.events=D.events.filter(x=>x.id!==ev.id); save(true); close(); render(); };
+    $('#e-ok',bg).onclick=()=>{ const t=$('#e-title',bg).value.trim(), d=$('#e-date',bg).value; if(!t||!d) return close();
+      if(isNew) D.events.push({id:ev.id,date:d,title:t}); else Object.assign(D.events.find(x=>x.id===ev.id),{date:d,title:t});
+      save(true); close(); render(); };
+    $('#e-title',bg).focus();
+  });
+}
+
+/* =========================================================
+   Proposition automatique de planning
+   ========================================================= */
+function rng(seed){ let a=seed>>>0; return ()=>{ a+=0x6D2B79F5; let t=a; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
+const MAX_SHIFT_WORK=9;      // heures travaillées max. par créneau proposé
+const MIN_SHIFT_WORK=3.5;    // créneau le plus court proposé
+const autoBreak = span => span>=6*60 ? 60 : 0;
+
+function genCandidates(date){
+  const h=dayHours(date); if(h.closed||!h.open||!h.close) return [];
+  const o=toMin(h.open), c=toMin(h.close), out=[], seen=new Set();
+  const push=(a,b,brk,tpl)=>{ if(a<o-60||b>c+45||b<=a) return; const work=(b-a-brk)/60; if(work<MIN_SHIFT_WORK||work>MAX_SHIFT_WORK) return;
+    const k=a+'-'+b; if(seen.has(k)) return; seen.add(k); out.push({a,b,brk,work,tpl:!!tpl,opens:a<=o,closes:b>=c}); };
+  D.settings.templates.forEach(t=>push(toMin(t.start),toMin(t.end),+t.breakMin||0,true));
+  const starts=new Set([o-30,o]); for(let t=o+30;t<=c-MIN_SHIFT_WORK*60;t+=30) starts.add(t);
+  starts.forEach(a=>{
+    const ends=new Set([c,c+15]); for(let b=a+4*60;b<=c;b+=30) ends.add(b);
+    ends.forEach(b=>push(a,b,autoBreak(b-a),false));
+  });
+  return out;
+}
+
+function autoPlan(weekStart,mode,seed,allowExtra=true){
+  const days=[...Array(7)].map((_,i)=>addDays(weekStart,i));
+  const rand=rng(seed), emps=schedEmps();
+  const dayIdx=d=>Math.round((parse(d)-parse(days[0]))/86400000);
+  const keep=mode==='fill'?shiftsIn(days[0],days[6]):[];
+  // besoins par tranches de 15 min
+  const cov={};
+  days.forEach(d=>{ const h=dayHours(d); if(h.closed||!h.open||!h.close) return; const o=toMin(h.open), c=toMin(h.close), n=Math.ceil((c-o)/15);
+    cov[d]={o,c,need:[...Array(n)].map((_,i)=>demandAt(d,o+i*15)),have:Array(n).fill(0),op:0,cl:0,cands:genCandidates(d)}; });
+  const touch=(date,a,b,k)=>{ const C=cov[date]; if(!C) return; for(let i=0;i<C.need.length;i++){ const t=C.o+i*15; if(t>=a&&t<b) C.have[i]+=k; } if(a<=C.o) C.op+=k; if(b>=C.c) C.cl+=k; };
+  // état par personne
+  const st={};
+  emps.forEach(e=>{ const r=rulesOf(e), contract=+e.contractHours||0, target=weeklyTarget(e,days);
+    const around=D.shifts.filter(s=>s.empId===e.id&&(s.date===addDays(days[0],-1)||s.date===addDays(days[6],1)))
+      .map(s=>({key:null,a:dayIdx(s.date)*1440+toMin(s.start),b:dayIdx(s.date)*1440+toMin(s.start)+shiftSpanMin(s)}));
+    st[e.id]={e,r,contract,target,cap:allowExtra?Math.min(48,target+contract*0.1):target,hours:0,days:new Set(),blocks:around,opens:0,closes:0,wkd:0,hO:0,hC:0,hW:0}; });
+  const isWkd=d=>{ const w=parse(d).getDay(); return w===0||w===6; };
+  const book=(x,sh,k)=>{ x.hours+=k*sh.work; if(k>0){x.days.add(sh.date);x.blocks.push({key:sh,a:dayIdx(sh.date)*1440+sh.a,b:dayIdx(sh.date)*1440+sh.b});}
+    else { x.days.delete(sh.date); x.blocks=x.blocks.filter(q=>q.key!==sh); }
+    const C=cov[sh.date]; if(C){ if(sh.a<=C.o)x.opens+=k; if(sh.b>=C.c)x.closes+=k; } if(isWkd(sh.date))x.wkd+=k; touch(sh.date,sh.a,sh.b,k); };
+  keep.forEach(s=>{ const x=st[s.empId]; if(x) book(x,{date:s.date,a:toMin(s.start),b:toMin(s.start)+shiftSpanMin(s),work:shiftHours(s),fixed:true},1); });
+  // historique des 4 semaines précédentes (équité)
+  D.shifts.filter(s=>s.date>=addDays(weekStart,-28)&&s.date<weekStart).forEach(s=>{ const x=st[s.empId]; if(!x) return; const r=roles(s);
+    if(r.includes('O'))x.hO++; if(r.includes('F'))x.hC++; if(isWkd(s.date))x.hW++; });
+
+  const allowed=(x,date,c,cap)=>{
+    const wd=parse(date).getDay(), H=cov[date], r=x.r;
+    if(x.days.has(date)||r.off.includes(wd)||fullLeave(x.e.id,date)||restOn(x.e.id,date)==='manual') return false;
+    if(x.days.size>=Math.min(6,r.maxDays)) return false;
+    if(x.hours+c.work>cap+1e-6) return false;
+    if(r.earliest&&c.a<toMin(r.earliest)) return false;
+    if(r.latest&&c.b>toMin(r.latest)) return false;
+    if(!r.canOpen&&c.a<=H.o) return false;
+    if(!r.canClose&&c.b>=H.c) return false;
+    if(partialLeaves(x.e.id,date).some(p=>c.a<p.b&&c.b>p.a)) return false;
+    const A=dayIdx(date)*1440+c.a, B=dayIdx(date)*1440+c.b;
+    for(const k of x.blocks){ if(k.b<=A&&A-k.b<11*60) return false; if(k.a>=B&&k.a-B<11*60) return false; if(k.a<B&&k.b>A) return false; }
+    return true;
+  };
+  // gain de couverture d'un créneau candidat
+  const gainOf=(date,c)=>{ const H=cov[date]; let deficit=0, extra=0;
+    for(let i=0;i<H.need.length;i++){ const t=H.o+i*15; if(t<c.a||t>=c.b) continue; const d=H.need[i]-H.have[i]; if(d>0) deficit++; else extra+=1/(2-d); }
+    return {deficit,extra,needO:c.a<=H.o&&!H.op,needC:c.b>=H.c&&!H.cl}; };
+  const score=(x,date,c,phase)=>{
+    const H=cov[date], g=gainOf(date,c);
+    if(phase<3&&!g.deficit&&!g.needO&&!g.needC) return -Infinity;
+    let sc=g.deficit*10+g.extra*(phase===3?4:0.5)+(g.needO?80:0)+(g.needC?80:0);
+    if(c.a<=H.o) sc-=6*(x.opens+x.hO/4)+(H.op?10:0);
+    if(c.b>=H.c) sc-=6*(x.closes+x.hC/4)+(H.cl?10:0);
+    if(isWkd(date)) sc-=8*(x.wkd+x.hW/4);
+    const rem=x.target-x.hours; sc+=Math.max(-5,Math.min(rem,12))*2;
+    const left=rem-c.work; if(left>0.01&&left<MIN_SHIFT_WORK) sc-=10;
+    if(c.work<5) sc-=(5-c.work)*6;
+    if(c.tpl) sc+=4;
+    return sc+rand()*4;
+  };
+  const created=[];
+  // phase 1 : couvrir les besoins dans les heures prévues (contrat, congés déduits)
+  // phase 2 : s'il manque encore du monde, jusqu'à +10 % du contrat
+  // phase 3 : compléter les heures de chacun·e là où l'équipe est la plus juste
+  for(const phase of [1,2,3]){
+    for(let guard=0;guard<300;guard++){
+      let best=null;
+      for(const id in st){ const x=st[id]; const cap=phase===2?x.cap:x.target;
+        if(phase===3&&x.target-x.hours<MIN_SHIFT_WORK) continue;
+        for(const date of days){ const H=cov[date]; if(!H) continue;
+          for(const c of H.cands){ if(!allowed(x,date,c,cap)) continue; const sc=score(x,date,c,phase); if(sc>-Infinity&&(!best||sc>best.sc)) best={sc,x,date,c}; } } }
+      if(!best) break;
+      const sh={date:best.date,a:best.c.a,b:best.c.b,brk:best.c.brk,work:best.c.work,emp:best.x.e.id};
+      book(best.x,sh,1); created.push(sh);
+    }
+    if(phase===2) improve();
+  }
+  improve();
+  // amélioration locale : déplacer / décaler un créneau proposé si cela réduit les manques
+  function cost(){ let t=0; for(const d in cov){ const H=cov[d]; for(let i=0;i<H.need.length;i++) t+=Math.max(0,H.need[i]-H.have[i])*10; if(!H.op)t+=80; if(!H.cl)t+=80; } return t; }
+  function improve(){
+    for(let round=0;round<6;round++){
+      let moved=false, base=cost();
+      for(const sh of created){
+        const x=st[sh.emp]; book(x,sh,-1);
+        let best=null;
+        for(const date of days){ const H=cov[date]; if(!H) continue;
+          for(const c of H.cands){ if(c.work>sh.work+1e-6&&x.hours+c.work>x.cap+1e-6) continue; if(!allowed(x,date,c,x.cap)) continue;
+            touch(date,c.a,c.b,1); const v=cost()+(c.work<sh.work?3*(sh.work-c.work):0); touch(date,c.a,c.b,-1);
+            if(v<base-0.5&&(!best||v<best.v)) best={v,date,c}; } }
+        if(best){ Object.assign(sh,{date:best.date,a:best.c.a,b:best.c.b,brk:best.c.brk,work:best.c.work}); base=best.v; moved=true; }
+        book(x,sh,1);
+      }
+      if(!moved) break;
+    }
+  }
+  const out=created.map(sh=>({id:uid(),empId:sh.emp,date:sh.date,start:hm(sh.a),end:hm(sh.b%1440),breakMin:sh.brk,note:''}));
+  // bilan
+  const final=keep.concat(out), issues=[];
+  days.forEach(d=>{ const H=cov[d]; if(!H) return;
+    if(!H.op) issues.push(`${fmtDay(d)} : personne de disponible pour ouvrir.`);
+    if(!H.cl) issues.push(`${fmtDay(d)} : personne de disponible pour fermer.`);
+    coverageGaps(d,final).forEach(g=>issues.push(`${fmtDay(d)} : il manque ${g.missing} personne(s) de ${hm(g.from)} à ${hm(g.to)}.`)); });
+  const people=Object.values(st).map(x=>({name:x.e.name,color:x.e.color,hours:x.hours,target:x.target,contract:x.contract,days:x.days.size,opens:x.opens,closes:x.closes}));
+  return {created:out,issues,people};
+}
+/* Heures attendues sur la semaine : contrat moins les jours de congé entiers acceptés */
+function weeklyTarget(e,days){
+  const contract=+e.contractHours||0, r=rulesOf(e);
+  const leave=days.filter(d=>fullLeave(e.id,d)).length;
+  return Math.max(0,contract-leave*contract/Math.max(1,r.maxDays));
+}
+
+let lastAuto=null;
+function openAutoPlan(){
+  const days=weekDays(), existing=shiftsIn(days[0],days[6]).length, emps=schedEmps();
+  if(!emps.length){ toast('Ajoutez d\'abord l\'équipe.',true); return; }
+  const noContract=emps.filter(e=>!(+e.contractHours));
+  modal(`<h2>✨ Proposer un planning</h2><div class="muted">Semaine du ${esc(fmtDay(days[0]))} au ${esc(fmtDay(days[6]))}</div>
+    <p style="margin:12px 0 4px">Le planning est rempli selon :</p>
+    <ul class="warns" style="color:var(--mute)"><li>l'effectif souhaité et les jours spéciaux (onglet Magasin)</li><li>les règles de chaque personne et les congés acceptés (onglet Équipe, Demandes)</li><li>les heures de contrat, 11 h de repos, 6 jours max.</li><li>un partage équitable des ouvertures, fermetures et week-ends</li></ul>
+    ${noContract.length?`<p class="warnline small">Sans heures de contrat (ne seront pas planifiés) : ${noContract.map(e=>esc(e.name)).join(', ')}</p>`:''}
+    ${existing?`<label>Cette semaine contient déjà ${existing} créneau(x)</label>
+      <label style="display:flex;gap:8px;color:var(--ink);margin:4px 0"><input type="radio" name="am" value="fill" checked> Les garder et compléter autour</label>
+      <label style="display:flex;gap:8px;color:var(--ink);margin:0"><input type="radio" name="am" value="replace"> Tout remplacer</label>`:''}
+    <label style="display:flex;gap:8px;color:var(--ink);margin-top:12px"><input type="checkbox" id="a-extra" ${D.settings.autoExtra!==false?'checked':''}> Autoriser des heures en plus (max. +10 % du contrat) pour combler les manques</label>
+    <div class="actions"><span class="spacer"></span><button class="btn" id="a-cancel">Annuler</button><button class="btn primary" id="a-go">Proposer</button></div>`,
+  (bg,close)=>{
+    $('#a-cancel',bg).onclick=close;
+    $('#a-go',bg).onclick=()=>{ const m=bg.querySelector('input[name=am]:checked'); D.settings.autoExtra=$('#a-extra',bg).checked; close(); runAutoPlan(m?m.value:'fill',Date.now()); };
+  });
+}
+function runAutoPlan(mode,seed){
+  const days=weekDays();
+  const snapshot=lastAuto?lastAuto.snapshot:JSON.parse(JSON.stringify(D.shifts));
+  const wasDirty=lastAuto?lastAuto.wasDirty:D.meta.dirty;
+  D.shifts=JSON.parse(JSON.stringify(snapshot));
+  if(mode==='replace'){ const ids=new Set(shiftsIn(days[0],days[6]).map(s=>s.id)); D.shifts=D.shifts.filter(s=>!ids.has(s.id)); }
+  const t0=performance.now();
+  // plusieurs essais, on garde le meilleur (moins de manques, puis moins d'heures en plus, puis le plus équitable)
+  let res=null;
+  for(let k=0;k<6;k++){ const r=autoPlan(week,mode,seed+k*104729,D.settings.autoExtra!==false);
+    const over=r.people.reduce((a,p)=>a+Math.max(0,p.hours-p.target),0), under=r.people.reduce((a,p)=>a+Math.max(0,p.target-p.hours),0);
+    const oc=r.people.map(p=>p.opens+p.closes), spread=Math.max(0,...oc)-Math.min(...oc);
+    r.q=r.issues.length*1000+over*10+under*5+spread*2;
+    if(!res||r.q<res.q) res=r; }
+  D.shifts.push(...res.created);
+  lastAuto={snapshot,wasDirty,mode};
+  save(true); render();
+  const ms=Math.round(performance.now()-t0);
+  modal(`<h2>Proposition prête</h2><div class="muted">${res.created.length} créneau(x) ajouté(s) en ${ms} ms. Vous pouvez encore tout modifier à la main avant de publier.</div>
+    <table class="list" style="margin-top:10px"><thead><tr><th>Personne</th><th>Heures</th><th>Jours</th><th>☀︎</th><th>☾</th></tr></thead><tbody>`+
+    res.people.map(p=>`<tr><td><span class="dot" style="background:${esc(p.color)}"></span> ${esc(p.name)}</td><td class="${p.contract&&p.hours<p.target-0.01?'warnline':''}">${fmtH(p.hours)}${p.contract?' / '+fmtH(p.target):''}</td><td>${p.days}</td><td>${p.opens}</td><td>${p.closes}</td></tr>`).join('')+
+    `</tbody></table>`+
+    (res.issues.length?`<h3 style="margin:14px 0 6px;font-size:14px">Impossible à couvrir avec les règles actuelles</h3><ul class="warns">${res.issues.map(i=>`<li class="err">${esc(i)}</li>`).join('')}</ul>`:'<p class="oktxt" style="margin-top:12px">✓ Tous les besoins sont couverts.</p>')+
+    `<div class="actions"><button class="btn danger" id="p-undo">Annuler la proposition</button><span class="spacer"></span><button class="btn" id="p-again">Autre version</button><button class="btn primary" id="p-keep">Garder</button></div>`,
+  (bg,close)=>{
+    $('#p-keep',bg).onclick=()=>{ lastAuto=null; close(); toast('Proposition gardée. Ajustez si besoin puis publiez.'); };
+    $('#p-again',bg).onclick=()=>{ close(); runAutoPlan(mode,seed+7919*13); };
+    $('#p-undo',bg).onclick=()=>{ D.shifts=lastAuto.snapshot; D.meta.dirty=lastAuto.wasDirty; lastAuto=null; save(); close(); render(); toast('Proposition annulée.'); };
+  });
+}
+
+/* =========================================================
+   Vue Demandes
+   ========================================================= */
+let reqFilter='pending';
+function renderRequests(){
+  const list=D.requests.filter(r=>reqFilter==='all'||r.status===reqFilter).slice().sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+  let h=topBar('Demandes de l\'équipe');
+  h+=`<div class="top" style="margin-top:-6px">${['pending','approved','refused','all'].map(f=>`<button class="btn sm ${reqFilter===f?'primary':''}" data-f="${f}">${f==='all'?'Toutes':STATUS[f]}</button>`).join('')}
+    <span class="muted small">Les demandes arrivent depuis la page mobile de l'équipe. Cliquez sur « Synchroniser » pour les récupérer.</span></div>`;
+  if(!D.config.apiUrl) h+=`<div class="card help">Connectez d'abord l'app à Google (onglet <b>Connexion</b>) pour recevoir les demandes.</div>`;
+  if(!list.length) h+=`<div class="card muted">Aucune demande ${reqFilter==='all'?'':'« '+STATUS[reqFilter].toLowerCase()+' »'}.</div>`;
+  list.forEach(r=>{
+    const e=emp(r.empId), sh=r.shiftId&&D.shifts.find(s=>s.id===r.shiftId);
+    const conflicts=(r.type==='conge'||r.type==='indispo'||r.type==='maladie')?D.shifts.filter(s=>s.empId===r.empId&&s.date>=r.dateFrom&&s.date<=(r.dateTo||r.dateFrom)):[];
+    h+=`<div class="card req"><span class="dot" style="background:${esc(e?.color||'#999')};margin-top:5px"></span><div class="body">
+      <div><b>${esc(e?.name||'?')}</b> · ${esc(TYPES[r.type]||r.type)} <span class="badge ${esc(r.status)}">${esc(STATUS[r.status]||r.status)}</span></div>
+      <div class="muted">${r.type==='echange'&&sh?`Créneau du ${esc(fmtDay(sh.date,true))} ${esc(sh.start)}–${esc(sh.end)}`:esc(fmtDay(r.dateFrom,true))+(r.dateTo&&r.dateTo!==r.dateFrom?' → '+esc(fmtDay(r.dateTo,true)):'')}
+        ${r.timeFrom?' · '+esc(r.timeFrom)+(r.timeTo?'–'+esc(r.timeTo):''):''}${r.swapWith?' · avec <b>'+esc(emp(r.swapWith)?.name||'?')+'</b>':''}
+        · reçue le ${r.createdAt?new Date(r.createdAt).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'?'}</div>
+      ${r.message?`<div style="margin-top:6px">« ${esc(r.message)} »</div>`:''}
+      ${r.response?`<div class="muted" style="margin-top:6px">Votre réponse : ${esc(r.response)}</div>`:''}
+      ${r.status==='pending'&&conflicts.length?`<div class="warnline small" style="margin-top:6px">⚠ ${conflicts.length} créneau(x) déjà prévu(s) sur cette période.</div>`:''}
+      ${r.type==='echange'&&r.shiftId&&!sh?`<div class="warnline small" style="margin-top:6px">Le créneau concerné n'existe plus.</div>`:''}
+      ${r.status==='pending'?`<div class="row" style="margin-top:10px"><input type="text" placeholder="Réponse (facultatif)" data-resp="${esc(r.id)}" maxlength="300">
+        <button class="btn" data-ref="${esc(r.id)}" style="flex:none">Refuser</button><button class="btn primary" data-acc="${esc(r.id)}" style="flex:none">Accepter</button></div>`
+        :`<div style="margin-top:8px"><button class="btn sm" data-reopen="${esc(r.id)}">Remettre en attente</button></div>`}
+    </div></div>`;
+  });
+  $('#main').innerHTML=h; bindTop(); renderFoot();
+  $$('[data-f]').forEach(b=>b.onclick=()=>{reqFilter=b.dataset.f;render();});
+  $$('[data-acc]').forEach(b=>b.onclick=()=>respond(b.dataset.acc,'approved'));
+  $$('[data-ref]').forEach(b=>b.onclick=()=>respond(b.dataset.ref,'refused'));
+  $$('[data-reopen]').forEach(b=>b.onclick=()=>respond(b.dataset.reopen,'pending'));
+}
+async function respond(id,status){
+  const r=D.requests.find(x=>x.id===id); if(!r) return;
+  const inp=$(`[data-resp="${CSS.escape(id)}"]`); const response=inp?inp.value.trim():(r.response||'');
+  try{
+    const res=await api({action:'respond',id,status,response});
+    D.requests=res.requests;
+  }catch(e){ toast('Réponse non envoyée : '+e.message,true); return; }
+  if(status==='approved'){
+    let changed=false;
+    if((r.type==='conge'||r.type==='maladie')&&!r.timeFrom){
+      const type=await pickAbsType(r.type==='maladie'?'maladie':'conge_paye',emp(r.empId)?.name);
+      if(type&&!D.absences.some(a=>a.requestId===r.id)){ const a={id:uid(),empId:r.empId,type,from:r.dateFrom,to:r.dateTo||r.dateFrom,note:r.message||'',requestId:r.id}; D.absences.push(a); applyAbsenceToShifts(a); changed=true; }
+    } else if(r.type==='conge'||r.type==='indispo'){
+      const c=D.shifts.filter(s=>s.empId===r.empId&&s.date>=r.dateFrom&&s.date<=(r.dateTo||r.dateFrom)&&s.date>=todayIso());
+      if(c.length&&confirm(`Supprimer les ${c.length} créneau(x) de ${emp(r.empId)?.name} sur cette période ?`)){ const ids=new Set(c.map(s=>s.id)); D.shifts=D.shifts.filter(s=>!ids.has(s.id)); changed=true; }
+    }
+    if(r.type==='echange'&&r.shiftId&&r.swapWith){
+      const s=D.shifts.find(x=>x.id===r.shiftId);
+      if(s&&confirm(`Attribuer le créneau du ${fmtDay(s.date)} (${s.start}–${s.end}) à ${emp(r.swapWith)?.name} ?`)){ s.empId=r.swapWith; changed=true; }
+    }
+    if(changed){ save(true); toast('Planning modifié : pensez à publier.'); }
+  }
+  save(); render();
+}
+
+/* =========================================================
+   Vue Absences (congés, maladie, etc.)
+   ========================================================= */
+let absFilter='upcoming';
+function pickAbsType(def,name){
+  return new Promise(res=>{
+    modal(`<h2>Type d'absence</h2><div class="muted">${esc(name||'')} — sera enregistrée dans Absences et comptée dans le récap paie.</div>
+      <label>Type</label><select id="pt">${Object.entries(ABS_TYPES).map(([k,t])=>`<option value="${k}" ${k===def?'selected':''}>${t.label}</option>`).join('')}</select>
+      <div class="actions"><span class="spacer"></span><button class="btn" id="pt-no">Ne pas enregistrer</button><button class="btn primary" id="pt-ok">Enregistrer</button></div>`,
+    (bg,close)=>{ $('#pt-no',bg).onclick=()=>{close();res(null);}; $('#pt-ok',bg).onclick=()=>{const v=$('#pt',bg).value;close();res(v);}; });
+  });
+}
+/* Une absence touche des créneaux : passés → marqués absents ; à venir → proposés à la suppression */
+function applyAbsenceToShifts(a){
+  const c=D.shifts.filter(s=>s.empId===a.empId&&s.date>=a.from&&s.date<=(a.to||a.from));
+  const past=c.filter(s=>s.date<=todayIso()), fut=c.filter(s=>s.date>todayIso());
+  past.forEach(s=>s.actual={...(s.actual||{}),status:'absent',absType:a.type});
+  if(fut.length&&confirm(`${emp(a.empId)?.name} a ${fut.length} créneau(x) prévu(s) pendant cette absence. Les retirer du planning ?`)){ D.shifts=D.shifts.filter(s=>!fut.includes(s)); }
+}
+function absDays(a,from,to){ // nombre de jours dans [from,to] selon l'unité du type
+  const unit=ABS_TYPES[a.type]?.unit||'ouvrables'; let n=0;
+  for(let d=a.from>from?a.from:from; d<=((a.to||a.from)<to?(a.to||a.from):to); d=addDays(d,1)){
+    if(unit==='calendaires'||(parse(d).getDay()!==0&&!holidayName(d))) n++; }
+  return n;
+}
+function renderAbsences(){
+  const t=todayIso();
+  const list=(D.absences||[]).filter(a=>absFilter==='all'||(a.to||a.from)>=t).slice().sort((a,b)=>a.from.localeCompare(b.from));
+  let h=topBar('Absences');
+  h+=`<div class="top" style="margin-top:-6px"><button class="btn primary" id="addAbs">＋ Nouvelle absence</button>
+    <button class="btn sm ${absFilter==='upcoming'?'primary':''}" data-af="upcoming">En cours et à venir</button><button class="btn sm ${absFilter==='all'?'primary':''}" data-af="all">Toutes</button>
+    <span class="muted small">Congés payés, arrêts maladie, RTT, formation… Les congés et arrêts acceptés dans Demandes arrivent ici automatiquement.</span></div>`;
+  if(!list.length) h+=`<div class="card muted">Aucune absence ${absFilter==='upcoming'?'en cours ou à venir':''}.</div>`;
+  else h+=`<div class="card"><table class="list"><thead><tr><th>Personne</th><th>Type</th><th>Du</th><th>Au</th><th>Jours</th><th>Note</th><th></th></tr></thead><tbody>`+
+    list.map(a=>{ const e=emp(a.empId), n=absDays(a,a.from,a.to||a.from);
+      return `<tr><td><span class="dot" style="background:${esc(e?.color||'#999')}"></span> ${esc(e?.name||'?')}</td><td>${esc(ABS_TYPES[a.type]?.label||a.type)}</td>
+      <td>${esc(fmtDay(a.from,true))}</td><td>${esc(fmtDay(a.to||a.from,true))}</td><td>${n} ${ABS_TYPES[a.type]?.unit==='calendaires'?'j. cal.':'j. ouvr.'}</td><td class="small">${esc(a.note||'')}${a.requestId?' <span class="muted">(demande)</span>':''}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn sm" data-edabs="${esc(a.id)}">Modifier</button></td></tr>`; }).join('')+`</tbody></table></div>`;
+  $('#main').innerHTML=h; bindTop(); renderFoot();
+  $('#addAbs').onclick=()=>editAbsence(null);
+  $$('[data-af]').forEach(b=>b.onclick=()=>{absFilter=b.dataset.af;render();});
+  $$('[data-edabs]').forEach(b=>b.onclick=()=>editAbsence(D.absences.find(a=>a.id===b.dataset.edabs)));
+}
+function editAbsence(a){
+  const isNew=!a; a=a||{id:uid(),empId:schedEmps()[0]?.id,type:'conge_paye',from:todayIso(),to:todayIso(),note:''};
+  modal(`<h2>${isNew?'Nouvelle absence':'Modifier l\'absence'}</h2>
+    <label>Personne</label><select id="ab-emp">${D.employees.filter(e=>!isViewer(e)).map(e=>`<option value="${esc(e.id)}" ${e.id===a.empId?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+    <label>Type</label><select id="ab-type">${Object.entries(ABS_TYPES).map(([k,t])=>`<option value="${k}" ${k===a.type?'selected':''}>${t.label}</option>`).join('')}</select>
+    <div class="row"><div><label>Du</label><input type="date" id="ab-from" value="${a.from}"></div><div><label>Au (inclus)</label><input type="date" id="ab-to" value="${a.to||a.from}"></div></div>
+    <label>Note (interne)</label><input type="text" id="ab-note" maxlength="160" value="${esc(a.note||'')}" placeholder="ex. arrêt reçu le…, justificatif…">
+    <p class="small muted">L'équipe voit seulement « absent·e », jamais le motif.</p>
+    <div class="actions">${isNew?'':'<button class="btn danger" id="ab-del">Supprimer</button>'}<span class="spacer"></span><button class="btn" id="ab-cancel">Annuler</button><button class="btn primary" id="ab-ok">Enregistrer</button></div>`,
+  (bg,close)=>{
+    $('#ab-from',bg).onchange=e=>{ if($('#ab-to',bg).value<e.target.value) $('#ab-to',bg).value=e.target.value; };
+    $('#ab-cancel',bg).onclick=close;
+    if(!isNew) $('#ab-del',bg).onclick=()=>{ if(!confirm('Supprimer cette absence ?')) return; D.absences=D.absences.filter(x=>x.id!==a.id);
+      D.shifts.forEach(s=>{ if(s.empId===a.empId&&s.date>=a.from&&s.date<=(a.to||a.from)&&s.actual?.status==='absent'&&s.actual.absType===a.type) delete s.actual; });
+      save(true); close(); render(); };
+    $('#ab-ok',bg).onclick=()=>{
+      const v={empId:$('#ab-emp',bg).value,type:$('#ab-type',bg).value,from:$('#ab-from',bg).value,to:$('#ab-to',bg).value,note:$('#ab-note',bg).value.trim()};
+      if(!v.empId||!v.from){ toast('Choisissez la personne et les dates.',true); return; }
+      if(!v.to||v.to<v.from) v.to=v.from;
+      if(isNew) D.absences.push({id:a.id,...v}); else Object.assign(D.absences.find(x=>x.id===a.id),v);
+      applyAbsenceToShifts({...a,...v}); save(true); close(); render();
+    };
+  });
+}
+
+/* =========================================================
+   Récap paie (pour le cabinet comptable)
+   ========================================================= */
+let payMonth=todayIso().slice(0,7), payNotes='';
+const num = (x,d=2) => (Math.round(x*100)/100).toFixed(d).replace('.',',');
+function monthBounds(ym){ const [y,m]=ym.split('-').map(Number); return {from:ym+'-01',to:iso(new Date(y,m,0))}; }
+function overtimeOf(h,c){ // heures sup. (temps plein) ou complémentaires (temps partiel) d'une semaine
+  if(!c) return {hs25:0,hs50:0,hc10:0,hc25:0};
+  if(c>=35) return {hs25:Math.min(Math.max(0,h-35),8),hs50:Math.max(0,h-43),hc10:0,hc25:0};
+  const x=Math.max(0,h-c); return {hs25:0,hs50:0,hc10:Math.min(x,c*0.1),hc25:Math.max(0,x-c*0.1)};
+}
+function computeRecap(from,to){
+  const rows=[], detail=[], weeks=[];
+  const people=D.employees.filter(e=>!isViewer(e)&&(e.active!==false||D.shifts.some(s=>s.empId===e.id&&s.date>=from&&s.date<=to)));
+  people.forEach(e=>{
+    const c=+e.contractHours||0;
+    const r={id:e.id,name:e.name,contract:c,base:c*52/12,planned:0,worked:0,sunday:0,holiday:0,special:0,specialRates:new Set(),hs25:0,hs50:0,hc10:0,hc25:0,lateN:0,lateMin:0,abs:{}};
+    const mine=D.shifts.filter(s=>s.empId===e.id&&s.date>=from&&s.date<=to).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
+    mine.forEach(s=>{ const A=actualOf(s), P=premiumOf(s.date);
+      r.planned+=shiftHours(s); r.worked+=A.worked;
+      if(P.cat==='holiday') r.holiday+=A.worked; else if(P.cat==='sunday') r.sunday+=A.worked; else if(P.cat==='special'){ r.special+=A.worked; r.specialRates.add(P.rate); }
+      if(A.lateMin>0){ r.lateN++; r.lateMin+=A.lateMin; }
+      if(A.status==='absent'&&!absenceOn(e.id,s.date)){ const k=A.absType; r.abs[k]=(r.abs[k]||0)+1; }
+      detail.push([s.date,JOURS_L[parse(s.date).getDay()],e.name,s.start+'–'+s.end,A.status==='absent'?'—':(A.status==='changed'?A.start+'–'+A.end:s.start+'–'+s.end),num(A.worked),
+        ACT[A.status]+(A.status==='absent'?' ('+(ABS_TYPES[A.absType]?.label||'')+')':A.status==='late'?' ('+A.lateMin+' min)':''),P.cat==='holiday'?'Férié ('+holidayName(s.date)+')':P.cat==='sunday'?'Dimanche':P.cat==='special'?'Jour majoré':'',P.rate?P.rate+' %':'',(s.actual&&s.actual.note)||'']); });
+    (D.absences||[]).filter(a=>a.empId===e.id&&a.from<=to&&(a.to||a.from)>=from).forEach(a=>{ r.abs[a.type]=(r.abs[a.type]||0)+absDays(a,from,to);
+      detail.push([a.from>from?a.from:from,'',e.name,'','','',ABS_TYPES[a.type]?.label+' du '+fmtDay(a.from)+' au '+fmtDay(a.to||a.from),'','',a.note||'']); });
+    // semaines civiles se terminant dans la période
+    for(let mon=mondayOf(from); addDays(mon,6)<=to||mon<=to; mon=addDays(mon,7)){
+      const sun=addDays(mon,6); if(sun<from||sun>to) continue;
+      const h=D.shifts.filter(s=>s.empId===e.id&&s.date>=mon&&s.date<=sun).reduce((t,s)=>t+actualOf(s).worked,0);
+      const o=overtimeOf(h,c); ['hs25','hs50','hc10','hc25'].forEach(k=>r[k]+=o[k]);
+      if(h>0) weeks.push([e.name,'du '+fmtDay(mon)+' au '+fmtDay(sun),num(h),c?num(c):'',num(o.hs25),num(o.hs50),num(o.hc10),num(o.hc25)]);
+    }
+    rows.push(r);
+  });
+  detail.sort((a,b)=>(a[0]+a[2]).localeCompare(b[0]+b[2]));
+  return {rows,detail,weeks};
+}
+function absText(abs){ return Object.entries(abs).filter(([,n])=>n>0).map(([k,n])=>`${ABS_TYPES[k]?.short||k} ${n} j`).join(', '); }
+function recapTables(R){
+  const P=D.settings.premiums;
+  const sumHead=['Salarié·e','Contrat h/sem.','Base mensuelle','Heures planifiées','Heures travaillées','dont dimanche'+(P.sunday?' (+'+P.sunday+' %)':''),'dont férié'+(P.holiday?' (+'+P.holiday+' %)':''),'dont jours majorés','HS 25 %','HS 50 %','HC 10 %','HC 25 %','Retards (nb)','Retards (min)','Absences'];
+  const sumRows=R.rows.map(r=>[r.name,r.contract?num(r.contract):'',r.contract?num(r.base):'',num(r.planned),num(r.worked),num(r.sunday),num(r.holiday),num(r.special)+(r.specialRates.size?' ('+[...r.specialRates].map(x=>'+'+x+' %').join(', ')+')':''),
+    num(r.hs25),num(r.hs50),num(r.hc10),num(r.hc25),String(r.lateN),String(r.lateMin),absText(r.abs)]);
+  return {summary:{header:sumHead,rows:sumRows},
+    weeks:{header:['Salarié·e','Semaine','Heures travaillées','Contrat','HS 25 %','HS 50 %','HC 10 %','HC 25 %'],rows:R.weeks},
+    detail:{header:['Date','Jour','Salarié·e','Prévu','Réalisé','Heures','Statut','Jour majoré','Majoration','Commentaire'],rows:R.detail}};
+}
+function renderPayroll(){
+  const {from,to}=monthBounds(payMonth), R=computeRecap(from,to), T=recapTables(R);
+  const [y,m]=payMonth.split('-').map(Number), label=new Date(y,m-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  const unfilled=D.shifts.filter(s=>s.date>=from&&s.date<=to&&s.date<todayIso()&&!s.actual).length;
+  let h=topBar('Récap paie',`<input type="month" id="pm" value="${payMonth}" style="width:170px">`);
+  h+=`<div class="top noprint" style="margin-top:-6px"><button class="btn primary" id="pay-send">✉️ Envoyer au comptable</button><button class="btn" id="pay-print">Imprimer / PDF</button><button class="btn" id="pay-csv">Exporter (.csv)</button>
+    <span class="muted small">${D.settings.accountantEmail?'Envoi à '+esc(D.settings.accountantEmail):'Renseignez l\'e-mail du cabinet dans Magasin.'}</span></div>`;
+  h+=`<div class="card"><h3>${esc(D.settings.storeName)} — récapitulatif des heures, ${esc(label)}</h3>
+    <p class="small muted" style="margin-top:-4px">Du ${esc(fmtDay(from,true))} au ${esc(fmtDay(to,true))} · heures sup./complémentaires calculées par semaine civile (lun.–dim.), rattachées au mois où la semaine se termine. Absences : jours ouvrables (lun.–sam. hors fériés), sauf maladie et accident du travail en jours calendaires.</p>
+    ${unfilled?`<p class="warnline small noprint">${unfilled} créneau(x) passé(s) sans « Réalisé » renseigné : comptés comme faits comme prévu.</p>`:''}
+    <div style="overflow-x:auto"><table class="list recap"><thead><tr>${T.summary.header.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${T.summary.rows.map(r=>`<tr>${r.map((c,i)=>`<td${i&&i<14?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <label>Commentaire pour le cabinet (facultatif)</label><textarea id="pay-notes" style="min-height:70px" placeholder="ex. prime de fin d'année pour…, entrée de…, sortie de…">${esc(payNotes)}</textarea></div>`;
+  h+=`<div class="card"><h3>Détail par semaine</h3><div style="overflow-x:auto"><table class="list recap"><thead><tr>${T.weeks.header.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${T.weeks.rows.map(r=>`<tr>${r.map((c,i)=>`<td${i>1?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="8" class="muted">Aucune semaine</td></tr>'}</tbody></table></div></div>`;
+  h+=`<div class="card"><h3>Détail par jour</h3><div style="overflow-x:auto"><table class="list recap"><thead><tr>${T.detail.header.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${T.detail.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="10" class="muted">Rien sur ce mois</td></tr>'}</tbody></table></div></div>`;
+  $('#main').innerHTML=h; bindTop(); renderFoot();
+  $('#pm').onchange=e=>{ if(e.target.value){ payMonth=e.target.value; render(); } };
+  $('#pay-notes').oninput=e=>{ payNotes=e.target.value; };
+  $('#pay-print').onclick=()=>window.print();
+  $('#pay-csv').onclick=()=>{
+    const q=v=>{ v=String(v??''); return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+    const block=(t,tb)=>[t,tb.header.map(q).join(';'),...tb.rows.map(r=>r.map(q).join(';'))].join('\n');
+    const txt='﻿'+[`${D.settings.storeName} — récap ${label}`,'',block('RÉCAPITULATIF',T.summary),'',block('PAR SEMAINE',T.weeks),'',block('PAR JOUR',T.detail),'',payNotes?'Commentaire;'+q(payNotes):''].join('\n');
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'})); a.download=`recap-paie-${payMonth}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  };
+  $('#pay-send').onclick=async()=>{
+    const to=D.settings.accountantEmail; if(!to){ toast('Renseignez l\'e-mail du cabinet dans Magasin.',true); return; }
+    if(!confirm(`Envoyer le récap de ${label} à ${to}${D.settings.notifyEmail?' (copie à '+D.settings.notifyEmail+')':''} ?`)) return;
+    const b=$('#pay-send'); b.disabled=true; b.textContent='Envoi…';
+    try{
+      const r=await api({action:'sendRecap',to,cc:D.settings.notifyEmail||'',storeName:D.settings.storeName,period:label,month:payMonth,notes:payNotes,tables:T});
+      toast('Récap envoyé ✓ (Excel + PDF)'); D.meta.lastRecap={month:payMonth,at:new Date().toISOString(),url:r.url}; save();
+    }catch(e){ toast('Envoi impossible : '+e.message,true); }
+    b.disabled=false; b.textContent='✉️ Envoyer au comptable';
+  };
+}
+
+/* =========================================================
+   Vue Équipe
+   ========================================================= */
+function renderTeam(){
+  let h=topBar('Équipe');
+  h+=`<div class="card"><table class="list"><thead><tr><th></th><th>Nom</th><th>Poste</th><th>Accès</th><th>Contrat h/sem.</th><th>Règles</th><th>Code PIN</th><th>Actif</th><th></th></tr></thead><tbody>`+
+    D.employees.map(e=>`<tr data-id="${esc(e.id)}"><td style="width:40px"><input type="color" data-k="color" value="${esc(e.color)}"></td>
+      <td><input type="text" data-k="name" value="${esc(e.name)}"></td>
+      <td><input type="text" data-k="role" value="${esc(e.role||'')}" placeholder="ex. Vendeur·se"></td>
+      <td style="width:170px"><select data-k="kind"><option value="staff">Planning + portail</option><option value="viewer" ${isViewer(e)?'selected':''}>Portail seulement</option></select></td>
+      ${isViewer(e)?`<td colspan="2" class="small muted">Voit tout le planning de l'équipe sur le portail, sans apparaître au planning ni au récap.</td>`:`<td style="width:100px"><input type="number" data-k="contractHours" min="0" max="48" step="0.5" value="${esc(e.contractHours||'')}"></td>
+      <td><button class="btn sm" data-rules>Règles…</button> <span class="small muted">${esc(rulesSummary(e))}</span></td>`}
+      <td style="width:130px"><span style="font-family:ui-monospace,monospace;font-size:15px">${esc(e.pin)}</span> <button class="btn sm" data-newpin title="Nouveau code">↻</button></td>
+      <td style="width:60px"><input type="checkbox" data-k="active" ${e.active!==false?'checked':''}></td>
+      <td style="width:200px;text-align:right;white-space:nowrap"><button class="btn sm" data-share title="Copier le message d'accès">Copier l'accès</button> <button class="btn sm danger" data-del>✕</button></td></tr>`).join('')+
+    `</tbody></table><div style="margin-top:12px"><button class="btn primary" id="addEmp">＋ Ajouter une personne</button></div></div>
+    <div class="card help">Chaque personne se connecte sur la page mobile avec son prénom et son <b>code PIN</b>. « Copier l'accès » prépare un message (lien + code) à envoyer par SMS ou WhatsApp. Après un ajout ou un changement de code, cliquez sur <b>Publier</b>.<br>Décocher « Actif » masque la personne du planning et lui retire l'accès, sans effacer son historique.<br><b>Portail seulement</b> : pour la direction ou le/la franchisé·e : accès en lecture à tout le planning, sans apparaître dans les plannings ni le récap.</div>`;
+  $('#main').innerHTML=h; bindTop(); renderFoot();
+  $('#addEmp').onclick=()=>{ D.employees.push({id:uid(),name:'Nouvelle personne',role:'',color:COLORS[D.employees.length%COLORS.length],contractHours:35,pin:genPin(),active:true}); save(true); render(); const ins=$$('input[data-k=name]'); ins[ins.length-1].select(); };
+  $$('tr[data-id]').forEach(tr=>{
+    const e=emp(tr.dataset.id);
+    $$('[data-k]',tr).forEach(inp=>inp.onchange=()=>{ const k=inp.dataset.k; e[k]=k==='active'?inp.checked:k==='contractHours'?(+inp.value||0):inp.value.trim(); save(true); renderFoot(); if(k==='name'&&!e.name){e.name='Sans nom';render();} if(k==='kind'){ if(e.kind==='viewer'){ const f=D.shifts.filter(s=>s.empId===e.id&&s.date>=todayIso()); if(f.length&&confirm(`Retirer les ${f.length} créneau(x) à venir de ${e.name} ?`)) D.shifts=D.shifts.filter(s=>!f.includes(s)); } render(); } });
+    if($('[data-rules]',tr)) $('[data-rules]',tr).onclick=()=>editRules(e);
+    $('[data-newpin]',tr).onclick=()=>{ if(confirm(`Générer un nouveau code pour ${e.name} ? L'ancien ne marchera plus après publication.`)){ e.pin=genPin(); save(true); render(); } };
+    $('[data-del]',tr).onclick=()=>{ const n=D.shifts.filter(s=>s.empId===e.id).length; if(confirm(`Supprimer ${e.name} et ses ${n} créneau(x) ?\n(Pour un départ, préférez décocher « Actif ».)`)){ D.employees=D.employees.filter(x=>x.id!==e.id); D.shifts=D.shifts.filter(s=>s.empId!==e.id); save(true); render(); } };
+    $('[data-share]',tr).onclick=()=>{
+      if(!D.config.apiUrl){ toast('Connectez d\'abord l\'app à Google (onglet Connexion).',true); return; }
+      const txt=`Bonjour ${e.name} ! Voici le planning de ${D.settings.storeName} : ${staffLink()}\nTon code PIN : ${e.pin}\nAstuce : ajoute la page à ton écran d'accueil (Partager › Sur l'écran d'accueil).`;
+      copyText(txt).then(()=>toast('Message copié ✓'));
+    };
+  });
+}
+function rulesSummary(e){
+  const r=rulesOf(e), p=[];
+  if(r.off.length) p.push('pas le '+r.off.slice().sort((a,b)=>((a+6)%7)-((b+6)%7)).map(k=>JOURS[k].toLowerCase()).join(', '));
+  if(r.earliest) p.push('dès '+r.earliest); if(r.latest) p.push('jusqu\'à '+r.latest);
+  p.push(r.maxDays+' j/sem. max');
+  if(!r.canOpen) p.push('n\'ouvre pas'); if(!r.canClose) p.push('ne ferme pas');
+  return p.join(' · ');
+}
+function editRules(e){
+  const r=rulesOf(e);
+  modal(`<h2>Règles pour ${esc(e.name)}</h2><div class="muted">Utilisées par « Proposer un planning » et par les points d'attention.</div>
+    <label>Jours où ${esc(e.name)} ne travaille jamais</label><div class="days">${[1,2,3,4,5,6,0].map(k=>`<label><input type="checkbox" value="${k}" ${r.off.includes(k)?'checked':''}>${JOURS[k]}</label>`).join('')}</div>
+    <div class="row"><div><label>Arrivée au plus tôt</label><input type="time" id="r-ear" value="${esc(r.earliest)}"></div><div><label>Départ au plus tard</label><input type="time" id="r-lat" value="${esc(r.latest)}"></div></div>
+    <div class="row"><div><label>Jours travaillés max. / semaine</label><input type="number" id="r-max" min="1" max="6" value="${r.maxDays}"></div><div></div></div>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="r-open" ${r.canOpen?'checked':''}> Peut ouvrir le magasin</label>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:4px"><input type="checkbox" id="r-close" ${r.canClose?'checked':''}> Peut fermer le magasin</label>
+    <p class="small muted">Les congés et indisponibilités acceptés dans « Demandes » sont pris en compte automatiquement.</p>
+    <div class="actions"><span class="spacer"></span><button class="btn" id="r-cancel">Annuler</button><button class="btn primary" id="r-ok">Enregistrer</button></div>`,
+  (bg,close)=>{
+    $('#r-cancel',bg).onclick=close;
+    $('#r-ok',bg).onclick=()=>{
+      e.rules={off:$$('.days input:checked',bg).map(c=>+c.value),earliest:$('#r-ear',bg).value,latest:$('#r-lat',bg).value,
+        maxDays:Math.min(6,Math.max(1,+$('#r-max',bg).value||5)),canOpen:$('#r-open',bg).checked,canClose:$('#r-close',bg).checked};
+      save(true); close(); render();
+    };
+  });
+}
+function staffLink(){ const p=D.config.phoneLink; return p?p+(p.includes('?')?'&':'?')+'server='+encodeURIComponent(D.config.apiUrl):D.config.apiUrl; }
+function copyText(t){ if(navigator.clipboard) return navigator.clipboard.writeText(t).catch(()=>fallbackCopy(t)); fallbackCopy(t); return Promise.resolve(); }
+function fallbackCopy(t){ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+
+/* =========================================================
+   Vue Magasin
+   ========================================================= */
+function renderStore(){
+  const S=D.settings;
+  let h=topBar('Magasin');
+  h+=`<div class="card"><h3>Général</h3><div class="row"><div><label>Nom du magasin</label><input type="text" id="s-name" value="${esc(S.storeName)}"></div>
+    <div><label>E-mail à prévenir à chaque demande (facultatif)</label><input type="email" id="s-mail" value="${esc(S.notifyEmail||'')}" placeholder="manager@exemple.fr"></div>
+    <div><label>E-mail du cabinet comptable</label><input type="email" id="s-acc" value="${esc(S.accountantEmail||'')}" placeholder="paie@cabinet.fr"></div></div></div>`;
+  const yr=new Date().getFullYear(), hols=Object.entries({...frHolidays(yr),...frHolidays(yr+1)}).filter(([d])=>d>=todayIso()).slice(0,8);
+  h+=`<div class="card"><h3>Jours majorés</h3><p class="small muted" style="margin-top:-4px">Les heures faites ces jours-là sont comptées à part dans le récap paie, avec leur majoration. Reportez les taux de votre convention collective ou accord d'entreprise.</p>
+    <div class="row" style="max-width:640px"><div><label>Dimanche : majoration (%)</label><input type="number" id="p-sun" min="0" max="300" value="${+S.premiums.sunday||0}"></div>
+    <div><label>Jour férié : majoration (%)</label><input type="number" id="p-hol" min="0" max="300" value="${+S.premiums.holiday||0}"></div></div>
+    <label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin-top:12px"><input type="checkbox" id="p-fr" ${S.holidaysFR!==false?'checked':''}> Repérer automatiquement les jours fériés français</label>
+    ${S.holidaysFR!==false?`<label>Fériés où le magasin est fermé</label><div class="chips">${Object.values(frHolidays(yr)).map(n=>`<label style="display:flex;gap:5px;align-items:center;margin:0;color:var(--ink);font-size:13px;border:1px solid var(--line);border-radius:999px;padding:3px 9px"><input type="checkbox" data-hol="${esc(n)}" ${(S.closedHolidays||[]).includes(n)?'checked':''}>${esc(n)}</label>`).join('')}</div>
+      <p class="small muted">Prochains : ${hols.map(([d,n])=>esc(fmtDay(d))+' ('+esc(n)+')').join(' · ')}. Horaires particuliers un jour férié : ajoutez-le dans « Jours spéciaux ».</p>`:''}
+    <p class="small muted">Autres jours majorés (inventaire de nuit, dimanches du maire…) : colonne « Majoration » des jours spéciaux ci-dessous.</p></div>`;
+  h+=`<div class="card"><h3>Horaires d'ouverture habituels</h3><table class="list"><thead><tr><th>Jour</th><th>Ouverture</th><th>Fermeture</th><th>Fermé</th></tr></thead><tbody>`+
+    [1,2,3,4,5,6,0].map(k=>{ const d=S.hours[k]||{}; return `<tr data-day="${k}"><td style="width:140px">${JOURS_L[k]}</td><td><input type="time" data-k="open" value="${esc(d.open||'')}"></td><td><input type="time" data-k="close" value="${esc(d.close||'')}"></td><td><input type="checkbox" data-k="closed" ${d.closed?'checked':''}></td></tr>`; }).join('')+
+    `</tbody></table><p class="small muted">Sert à repérer qui ouvre (début ≤ ouverture) et qui ferme (fin ≥ fermeture).</p></div>`;
+  h+=`<div class="card"><h3>Effectif souhaité</h3><p class="small muted" style="margin-top:-4px">Nombre de personnes à avoir en magasin selon le jour et l'heure. Si plusieurs règles se chevauchent, la plus exigeante compte. Sans règle, au moins 1 personne quand le magasin est ouvert.</p>
+    <table class="list"><thead><tr><th>Jours</th><th>De</th><th>À</th><th>Personnes</th><th></th></tr></thead><tbody>`+
+    S.coverage.map(c=>`<tr data-cov="${esc(c.id)}"><td><div class="days">${[1,2,3,4,5,6,0].map(k=>`<label><input type="checkbox" data-cd value="${k}" ${(c.days||[]).includes(k)?'checked':''}>${JOURS[k]}</label>`).join('')}</div></td>
+      <td><input type="time" data-k="from" value="${esc(c.from)}"></td><td><input type="time" data-k="to" value="${esc(c.to)}"></td><td style="width:100px"><input type="number" data-k="min" min="0" max="30" value="${+c.min||0}"></td><td><button class="btn sm danger" data-delcov>✕</button></td></tr>`).join('')+
+    `</tbody></table><button class="btn sm" id="addCov" style="margin-top:10px">＋ Ajouter une règle</button></div>`;
+  h+=`<div class="card"><h3>Jours spéciaux</h3><p class="small muted" style="margin-top:-4px">Dimanches de décembre, jours fériés, nocturnes, inventaire…</p><table class="list"><thead><tr><th>Date</th><th>Libellé</th><th>Ouverture</th><th>Fermeture</th><th>Renfort</th><th>Majoration</th><th>Fermé</th><th></th></tr></thead><tbody>`+
+    S.specialDays.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(sp=>`<tr data-sp="${esc(sp.id)}"><td><input type="date" data-k="date" value="${esc(sp.date)}"></td><td><input type="text" data-k="label" value="${esc(sp.label||'')}"></td>
+      <td><input type="time" data-k="open" value="${esc(sp.open||'')}"></td><td><input type="time" data-k="close" value="${esc(sp.close||'')}"></td><td style="width:90px"><input type="number" data-k="extra" min="0" max="20" value="${+sp.extra||0}" title="Personnes en plus de l'effectif habituel"></td><td style="width:90px"><input type="number" data-k="premium" min="0" max="300" value="${+sp.premium||0}" title="Majoration en % pour les heures de ce jour"></td><td><input type="checkbox" data-k="closed" ${sp.closed?'checked':''}></td><td><button class="btn sm danger" data-delsp>✕</button></td></tr>`).join('')+
+    `</tbody></table><button class="btn sm" id="addSp" style="margin-top:10px">＋ Ajouter un jour spécial</button></div>`;
+  h+=`<div class="card"><h3>Modèles de créneaux</h3><table class="list"><thead><tr><th>Nom</th><th>Début</th><th>Fin</th><th>Pause (min)</th><th></th></tr></thead><tbody>`+
+    S.templates.map((t,i)=>`<tr data-tpl="${i}"><td><input type="text" data-k="label" value="${esc(t.label)}"></td><td><input type="time" data-k="start" value="${esc(t.start)}"></td><td><input type="time" data-k="end" value="${esc(t.end)}"></td><td><input type="number" data-k="breakMin" min="0" step="5" value="${+t.breakMin||0}"></td><td><button class="btn sm danger" data-deltpl>✕</button></td></tr>`).join('')+
+    `</tbody></table><button class="btn sm" id="addTpl" style="margin-top:10px">＋ Ajouter un modèle</button></div>`;
+  h+=`<div class="card"><h3>Check-lists</h3><p class="small muted" style="margin-top:-4px">Affichées sur le téléphone de la personne qui ouvre ou qui ferme. Une tâche par ligne.</p>
+    <div class="row" style="align-items:stretch"><div><label>Ouverture</label><textarea id="c-open">${esc(D.checklists.opening.join('\n'))}</textarea></div><div><label>Fermeture</label><textarea id="c-close">${esc(D.checklists.closing.join('\n'))}</textarea></div></div></div>`;
+  $('#main').innerHTML=h; bindTop(); renderFoot();
+  $('#s-name').onchange=e=>{ S.storeName=e.target.value.trim()||'Mon magasin'; save(true); render(); };
+  $('#addCov').onclick=()=>{ S.coverage.push({id:uid(),days:[1,2,3,4,5,6],from:'14:00',to:'18:00',min:3}); save(); render(); };
+  $$('tr[data-cov]').forEach(tr=>{ const c=S.coverage.find(x=>x.id===tr.dataset.cov);
+    $$('[data-k]',tr).forEach(inp=>inp.onchange=()=>{ c[inp.dataset.k]=inp.dataset.k==='min'?Math.max(0,+inp.value||0):inp.value; save(); });
+    $$('[data-cd]',tr).forEach(cb=>cb.onchange=()=>{ c.days=$$('[data-cd]:checked',tr).map(x=>+x.value); save(); });
+    $('[data-delcov]',tr).onclick=()=>{ S.coverage=S.coverage.filter(x=>x!==c); save(); render(); }; });
+  $('#s-mail').onchange=e=>{ S.notifyEmail=e.target.value.trim(); save(true); };
+  $('#s-acc').onchange=e=>{ S.accountantEmail=e.target.value.trim(); save(); };
+  $('#p-sun').onchange=e=>{ S.premiums.sunday=Math.max(0,+e.target.value||0); save(); };
+  $('#p-hol').onchange=e=>{ S.premiums.holiday=Math.max(0,+e.target.value||0); save(); };
+  $('#p-fr').onchange=e=>{ S.holidaysFR=e.target.checked; save(true); render(); };
+  $$('[data-hol]').forEach(cb=>cb.onchange=()=>{ S.closedHolidays=$$('[data-hol]:checked').map(x=>x.dataset.hol); save(true); });
+  $$('tr[data-day]').forEach(tr=>$$('[data-k]',tr).forEach(inp=>inp.onchange=()=>{ const d=S.hours[tr.dataset.day]=S.hours[tr.dataset.day]||{}; d[inp.dataset.k]=inp.type==='checkbox'?inp.checked:inp.value; save(true); }));
+  $('#addSp').onclick=()=>{ S.specialDays.push({id:uid(),date:todayIso(),label:'',open:'10:00',close:'20:00',closed:false}); save(true); render(); };
+  $$('tr[data-sp]').forEach(tr=>{ const sp=S.specialDays.find(x=>x.id===tr.dataset.sp);
+    $$('[data-k]',tr).forEach(inp=>inp.onchange=()=>{ sp[inp.dataset.k]=inp.type==='checkbox'?inp.checked:inp.type==='number'?(+inp.value||0):inp.value; save(true); });
+    $('[data-delsp]',tr).onclick=()=>{ S.specialDays=S.specialDays.filter(x=>x!==sp); save(true); render(); }; });
+  $('#addTpl').onclick=()=>{ S.templates.push({label:'Nouveau',start:'10:00',end:'18:00',breakMin:60}); save(); render(); };
+  $$('tr[data-tpl]').forEach(tr=>{ const t=S.templates[+tr.dataset.tpl];
+    $$('[data-k]',tr).forEach(inp=>inp.onchange=()=>{ t[inp.dataset.k]=inp.dataset.k==='breakMin'?(+inp.value||0):inp.value; save(); });
+    $('[data-deltpl]',tr).onclick=()=>{ S.templates.splice(+tr.dataset.tpl,1); save(); render(); }; });
+  const lines=v=>v.split('\n').map(x=>x.trim()).filter(Boolean);
+  $('#c-open').onchange=e=>{ D.checklists.opening=lines(e.target.value); save(true); };
+  $('#c-close').onchange=e=>{ D.checklists.closing=lines(e.target.value); save(true); };
+}
+
+/* =========================================================
+   Vue Connexion
+   ========================================================= */
+function renderSettings(){
+  let h=topBar('Connexion & sauvegarde');
+  h+=`<div class="card"><h3>Google Sheet</h3>
+    <p class="muted" style="margin-top:-4px">Collez l'URL de l'application Web (se termine par <code>/exec</code>) et le jeton affiché par <code>setup()</code>. Voir le guide d'installation.</p>
+    ${D.config.apiUrl?'':`<label>Ou : lien d'installation (copié depuis l'app du Mac, Connexion › iPad et iPhone)</label><input type="url" id="c-setup" placeholder="https://…/gerer/#setup=…">`}
+    <label>URL de l'application Web</label><input type="url" id="c-url" value="${esc(D.config.apiUrl)}" placeholder="https://script.google.com/macros/s/…/exec">
+    <label>Jeton secret</label><input type="password" id="c-token" value="${esc(D.config.token)}">
+    <div class="top" style="margin:12px 0 0"><button class="btn primary" id="c-save">Enregistrer et tester</button><button class="btn" id="c-restore" title="Seulement ce qui a été publié à l'équipe (sans les brouillons)">Restaurer la version publiée</button><span id="c-status" class="muted"></span></div>
+    <p class="small muted">Gardez le jeton pour vous : il permet de modifier le planning.</p>
+    <label>Lien téléphone (facultatif, page GitHub Pages)</label><input type="url" id="c-phone" value="${esc(D.config.phoneLink||'')}" placeholder="https://….github.io/planning/">
+    <p class="small muted">Page plein écran sans le bandeau de Google. Si elle est renseignée, « Copier l'accès » donne ce lien à l'équipe ; sinon l'URL ci-dessus.</p></div>`;
+  h+=`<div class="card" id="bkCard"><h3>☁︎ Sauvegarde en ligne</h3>
+    <p class="muted" style="margin-top:-4px">Tout est copié automatiquement sur votre compte Google quelques secondes après chaque modification, brouillons compris. Rien n'est publié à l'équipe. Pour passer sur un autre ordinateur, un iPad ou un iPhone : connectez-le ci-dessus avec la même URL et le même jeton, il récupère tout.</p>
+    <div id="bkStatus">${backupStatusHtml()}</div>
+    <div class="row" style="max-width:420px"><div><label>Nom de cet appareil (affiché si un autre appareil a modifié entre-temps)</label><input type="text" id="bk-dev" maxlength="40" value="${esc(deviceName())}"></div></div>
+    <div class="top" style="margin:12px 0 0"><button class="btn primary" id="bk-now">Sauvegarder maintenant</button><button class="btn" id="bk-load">Récupérer la sauvegarde en ligne</button><button class="btn" id="bk-hist">Versions précédentes…</button></div>
+    <p class="small muted">Une copie par jour est aussi gardée dans le dossier Google Drive « Planning – Sauvegardes » (les 40 plus récentes).</p></div>`;
+  h+=`<div class="card"><h3>📱 iPad et iPhone</h3>
+    <p class="muted" style="margin-top:-4px">La même app, pour gérer le planning depuis un iPad ou un iPhone. Les données passent par la sauvegarde en ligne : ce qui est fait sur un appareil arrive sur les autres.</p>
+    <label>Adresse de l'app de gestion (GitHub Pages)</label><input type="url" id="m-link" value="${esc(managerLink())}" placeholder="https://….github.io/planning/gerer/">
+    <div class="top" style="margin:10px 0 0"><button class="btn" id="m-copy">Copier le lien d'installation</button></div>
+    <p class="small muted">⚠ Ce lien contient le jeton secret : envoyez-le seulement à vous-même (AirDrop, Notes, e-mail à soi-même), jamais à l'équipe. Sur l'iPhone ou l'iPad : ouvrir le lien dans Safari › Partager › <b>Sur l'écran d'accueil</b>, puis ouvrir l'app « Gestion GF » depuis l'écran d'accueil.</p>
+    <label>Code de verrouillage de cet appareil</label><div class="top" style="margin:0"><button class="btn" id="lk-set">${hasLock()?'Changer le code':'Choisir un code'}</button>${hasLock()?'<button class="btn danger" id="lk-off">Retirer le code</button>':''}</div>
+    <p class="small muted">Demandé à l'ouverture de l'app et après 5 minutes en arrière-plan. Conseillé sur iPhone et iPad, qui gardent le jeton.</p></div>`;
+  h+=`<div class="card"><h3>Fichier de sauvegarde</h3><p class="muted" style="margin-top:-4px">Pour garder une copie à vous, hors de Google.</p>
+    <div class="top" style="margin:0"><button class="btn" id="b-exp">Exporter (.json)</button><label class="btn" style="margin:0;color:inherit;font-size:inherit">Importer…<input type="file" id="b-imp" accept=".json,application/json" hidden></label>
+    <button class="btn" id="b-purge">Archiver les vieilles demandes</button><button class="btn danger" id="b-reset">Tout effacer</button></div></div>`;
+  $('#main').innerHTML=h; bindTop(); renderFoot();
+  $('#c-save').onclick=async()=>{
+    D.config.apiUrl=$('#c-url').value.trim(); D.config.token=$('#c-token').value.trim();
+    const ph=$('#c-phone').value.trim(); D.config.phoneLink=/^https:\/\//.test(ph)?ph:''; save();
+    $('#c-status').textContent='Test…';
+    try{ await api({action:'ping'}); $('#c-status').innerHTML='<span class="oktxt">✓ Connecté</span>'; await sync(false); await checkRemote(); }
+    catch(e){ $('#c-status').innerHTML='<span class="warnline">'+esc(e.message)+'</span>'; }
+  };
+  $('#bk-dev').onchange=e=>{ try{ localStorage.setItem('planning.device',e.target.value.trim()); }catch(_){} };
+  $('#bk-now').onclick=()=>backupNow(true);
+  $('#bk-load').onclick=async()=>{
+    if(!confirm('Remplacer les données de cet appareil par la sauvegarde en ligne ?')) return;
+    try{ if(await loadRemote()) toast('Sauvegarde en ligne récupérée ✓'); }catch(e){ toast(e.message,true); }
+  };
+  $('#bk-hist').onclick=openBackupHistory;
+  if($('#c-setup')) $('#c-setup').onchange=e=>{ const s=parseSetup(e.target.value);
+    if(!s){ toast('Lien d\'installation non reconnu.',true); return; }
+    $('#c-url').value=s.u; $('#c-token').value=s.t||''; if(s.p) $('#c-phone').value=s.p; $('#c-save').click(); };
+  $('#m-link').onchange=e=>{ const v=e.target.value.trim(); D.config.managerLink=/^https:\/\//.test(v)?v:''; persist(); };
+  $('#m-copy').onclick=()=>{
+    const base=managerLink(); if(!bkOn()){ toast('Connectez d\'abord cet appareil à Google.',true); return; }
+    if(!base){ toast('Renseignez l\'adresse de l\'app de gestion.',true); return; }
+    copyText(base+'#setup='+encodeURIComponent(btoa(JSON.stringify({u:D.config.apiUrl,t:D.config.token,p:D.config.phoneLink||''})))).then(()=>toast('Lien d\'installation copié ✓ (gardez-le pour vous)'));
+  };
+  $('#lk-set').onclick=()=>chooseLock(false);
+  if($('#lk-off')) $('#lk-off').onclick=()=>{ if(confirm('Retirer le code de cet appareil ?')){ localStorage.removeItem(LOCK_KEY); render(); } };
+  $('#c-restore').onclick=async()=>{
+    if(!confirm('Remplacer les données de ce Mac par la dernière version publiée sur Google ?')) return;
+    try{ const r=await api({action:'pull',includePlan:true}); if(!r.plan){ toast('Rien de publié pour l\'instant.',true); return; }
+      Object.assign(D,{settings:{...defaults().settings,...r.plan.settings},employees:r.plan.employees||[],shifts:r.plan.shifts||[],events:r.plan.events||[],absences:r.plan.absences||D.absences||[],rest:r.plan.rest||D.rest||[],checklists:r.plan.checklists||D.checklists,requests:r.requests||[]});
+      D.meta.dirty=false; D.meta.publishedAt=r.publishedAt; save(); render(); toast('Données restaurées ✓'); }
+    catch(e){ toast(e.message,true); }
+  };
+  $('#b-exp').onclick=()=>{ const b=new Blob([JSON.stringify(D,null,1)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='planning-sauvegarde-'+todayIso()+'.json'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); };
+  $('#b-imp').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ const d=JSON.parse(t); if(!d.settings||!Array.isArray(d.shifts)) throw new Error('Fichier non reconnu');
+      if(!confirm('Remplacer toutes les données par ce fichier ?')) return; d.config=D.config; d.meta={...(d.meta||{}),bkRev:D.meta.bkRev,bkAt:D.meta.bkAt,bkHash:''};
+      localStorage.setItem(KEY,JSON.stringify(d)); D=load(); save(); render(); toast('Sauvegarde importée ✓'); }).catch(err=>toast(err.message,true)); };
+  $('#b-purge').onclick=async()=>{ try{ const r=await api({action:'purgeRequests'}); D.requests=r.requests; save(); toast('Demandes de plus de 90 jours archivées.'); }catch(e){ toast(e.message,true); } };
+  $('#b-reset').onclick=()=>{ if(confirm('Effacer toutes les données de ce Mac ? (Google n\'est pas touché)')&&confirm('Vraiment tout effacer ?')){ localStorage.removeItem(KEY); D=load(); render(); } };
+}
+
+/* =========================================================
+   Communication avec Google Apps Script
+   ========================================================= */
+async function api(body){
+  if(!D.config.apiUrl||!D.config.token) throw new Error('Connexion Google non configurée');
+  let res;
+  try{
+    res=await fetch(D.config.apiUrl,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,token:D.config.token})});
+  }catch(e){ throw new Error('Pas de connexion à Google ('+e.message+')'); }
+  const txt=await res.text(); let j;
+  try{ j=JSON.parse(txt); }catch(e){ throw new Error('Réponse inattendue de Google : vérifiez l\'URL et que le déploiement est accessible à « Tout le monde ».'); }
+  if(!j.ok) throw new Error(j.error||'Erreur');
+  return j;
+}
+async function publish(){
+  const btn=$('#pubBtn'); if(btn){btn.disabled=true;btn.textContent='Publication…';}
+  try{
+    const keepFrom=addDays(todayIso(),-400);
+    // tout est sauvegardé côté Google ; le serveur ne montre à l'équipe que les horaires (jamais le réalisé ni les motifs d'absence)
+    const plan={settings:D.settings,employees:D.employees,shifts:D.shifts.filter(s=>s.date>=keepFrom),events:D.events.filter(e=>e.date>=keepFrom),checklists:D.checklists,
+      absences:(D.absences||[]).filter(a=>(a.to||a.from)>=keepFrom),rest:(D.rest||[]).filter(r=>r.date>=keepFrom)};
+    const r=await api({action:'publish',plan});
+    D.meta.dirty=false; D.meta.publishedAt=r.publishedAt; mergeRequests(r.requests); save();
+    toast('Planning publié ✓ L\'équipe le voit sur son téléphone.');
+  }catch(e){ toast('Publication impossible : '+e.message,true); }
+  render();
+}
+function mergeRequests(list){
+  if(!Array.isArray(list)) return;
+  const before=new Set(D.meta.seenRequests||[]);
+  const fresh=list.filter(r=>r.status==='pending'&&!before.has(r.id));
+  D.requests=list; D.meta.seenRequests=list.map(r=>r.id); D.meta.lastSync=new Date().toISOString();
+  if(fresh.length && before.size){
+    try{ new Notification('Planning — '+fresh.length+' nouvelle(s) demande(s)',{body:fresh.map(r=>(emp(r.empId)?.name||'?')+' : '+(TYPES[r.type]||r.type)).join('\n')}); }catch(e){}
+  }
+  return fresh.length;
+}
+async function sync(manual){
+  try{
+    const r=await api({action:'pull'}); const n=mergeRequests(r.requests); save();
+    if(manual) toast(n?`${n} nouvelle(s) demande(s)`:'Aucune nouvelle demande.');
+    if(view==='requests'||manual) render(); else renderFoot();
+  }catch(e){ if(manual) toast(e.message,true); }
+}
+
+/* =========================================================
+   Sauvegarde en ligne (v1.5)
+   Copie complète sur Google (brouillons compris), distincte de « Publier ».
+   Chaque sauvegarde porte un numéro de version (bkRev) : un appareil n'écrase
+   que la version qu'il connaît ; sinon on demande quoi garder.
+   Les demandes de l'équipe n'y sont pas : elles vivent déjà sur le serveur.
+   ========================================================= */
+const BK_DELAY=3000;
+let bkTimer=null, bkBusy=null, bkErr='', bkAsking=false, bkLastCheck=0;
+function deviceName(){
+  try{ const n=localStorage.getItem('planning.device'); if(n) return n; }catch(e){}
+  const u=navigator.userAgent;
+  if(/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)) return 'iPad';
+  if(/iPhone/.test(u)) return 'iPhone';
+  return /Mac/.test(u)?'Mac':'Ordinateur';
+}
+function backupData(){
+  return {settings:D.settings,employees:D.employees,shifts:D.shifts,events:D.events,absences:D.absences||[],rest:D.rest||[],checklists:D.checklists,
+    config:{phoneLink:D.config.phoneLink||''},meta:{dirty:!!D.meta.dirty,publishedAt:D.meta.publishedAt||null,lastRecap:D.meta.lastRecap||null}};
+}
+function hashStr(s){ let h=5381; for(let i=0;i<s.length;i++) h=Math.imul(h,33)^s.charCodeAt(i); return (h>>>0).toString(36)+'.'+s.length; }
+const bkPending = () => hashStr(JSON.stringify(backupData()))!==D.meta.bkHash;
+const bkOn = () => !!(D.config.apiUrl&&D.config.token);
+const isEmptyData = () => !D.employees.length&&!D.shifts.length;
+function fmtWhen(isoStr){ if(!isoStr) return '?'; const d=new Date(isoStr);
+  return iso(d)===todayIso()?'à '+d.toLocaleTimeString('fr-FR',{timeStyle:'short'}):'le '+d.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}); }
+function backupFoot(){
+  if(!bkOn()) return '';
+  if(bkErr) return '<br><span class="warnline" title="'+esc(bkErr)+'">☁︎ Sauvegarde en attente</span>';
+  if(bkPending()) return '<br>☁︎ Sauvegarde…';
+  return D.meta.bkAt?'<br>☁︎ Sauvegardé '+fmtWhen(D.meta.bkAt):'';
+}
+function backupStatusHtml(){
+  if(!bkOn()) return '<p class="warnline">Connectez l\'app à Google (ci-dessus) pour activer la sauvegarde.</p>';
+  if(bkErr) return `<p class="warnline">⚠ Sauvegarde en attente : ${esc(bkErr)}<br><span class="small" style="font-weight:400">Les données restent sur cet appareil ; la sauvegarde repart toute seule dès que la connexion revient.</span></p>`;
+  if(bkPending()) return '<p class="muted">⏳ Sauvegarde en cours…</p>';
+  return D.meta.bkAt?`<p class="oktxt">✓ Sauvegardé ${esc(fmtWhen(D.meta.bkAt))} (version ${+D.meta.bkRev||0})</p>`:'<p class="muted">Pas encore sauvegardé.</p>';
+}
+function refreshBackupUi(){ renderFoot(); const s=$('#bkStatus'); if(s) s.innerHTML=backupStatusHtml(); }
+function scheduleBackup(){ if(!bkOn()) return; clearTimeout(bkTimer); bkTimer=setTimeout(()=>backupNow(false),BK_DELAY); }
+async function backupNow(manual,force){
+  clearTimeout(bkTimer);
+  if(!bkOn()){ if(manual) toast('Connectez d\'abord l\'app à Google (onglet Connexion).',true); return false; }
+  while(bkBusy) await bkBusy;
+  if(bkAsking&&!force) return false;
+  const txt=JSON.stringify(backupData()), h=hashStr(txt);
+  if(h===D.meta.bkHash&&!force){ bkErr=''; refreshBackupUi(); if(manual) toast('Déjà sauvegardé ✓'); return true; }
+  let release, conflict=null, ok=false; bkBusy=new Promise(r=>release=r);
+  try{
+    const r=await api({action:'backupSave',data:txt,hash:h,baseRev:+D.meta.bkRev||0,device:deviceName(),force:!!force});
+    if(r.conflict) conflict=r;
+    else { D.meta.bkRev=r.rev; D.meta.bkAt=r.savedAt; D.meta.bkHash=h; persist(); ok=true; if(manual) toast('Sauvegardé en ligne ✓'); }
+    bkErr='';
+  }catch(e){ bkErr=e.message; if(manual) toast('Sauvegarde impossible : '+e.message,true); }
+  finally{ bkBusy=null; release(); refreshBackupUi(); }
+  if(conflict) askConflict(conflict);
+  return ok;
+}
+/* Remplace les données de l'appareil par la sauvegarde en ligne (ou une copie datée de Drive). Connexion et demandes sont gardées. */
+async function loadRemote(snapId){
+  const r=await api(snapId?{action:'backupLoad',snapshot:snapId}:{action:'backupLoad'});
+  if(!r.data){ toast('Aucune sauvegarde en ligne pour l\'instant.',true); return false; }
+  const data=JSON.parse(r.data), m=data.meta||{};
+  try{ localStorage.setItem(KEY+'.avant-sync',JSON.stringify(D)); }catch(e){}
+  const next={...defaults(),...data,config:{...D.config,phoneLink:D.config.phoneLink||(data.config&&data.config.phoneLink)||''},requests:D.requests,
+    meta:{...D.meta,dirty:!!m.dirty,publishedAt:m.publishedAt||D.meta.publishedAt,lastRecap:m.lastRecap||D.meta.lastRecap,bkRev:r.rev,bkAt:r.savedAt}};
+  localStorage.setItem(KEY,JSON.stringify(next)); D=load(); lastAuto=null;
+  // une ancienne copie restaurée devient la version actuelle : elle sera sauvegardée
+  D.meta.bkHash=snapId?'':hashStr(JSON.stringify(backupData()));
+  persist(); render(); if(snapId) scheduleBackup();
+  return true;
+}
+/* Une version plus récente a-t-elle été enregistrée par un autre appareil ? */
+async function checkRemote(){
+  if(!bkOn()||bkAsking||bkBusy) return;
+  let info; try{ info=await api({action:'backupInfo'}); }catch(e){ return; }
+  bkLastCheck=Date.now();
+  if(!info.rev){ if(!isEmptyData()) scheduleBackup(); return; }
+  if(info.rev<=(+D.meta.bkRev||0)){ if(bkPending()) scheduleBackup(); return; }
+  const cur=hashStr(JSON.stringify(backupData()));
+  if(info.hash&&info.hash===cur){ D.meta.bkRev=info.rev; D.meta.bkAt=info.savedAt; D.meta.bkHash=cur; persist(); refreshBackupUi(); return; } // notre propre sauvegarde (envoyée à la fermeture)
+  const wasEmpty=isEmptyData();
+  if(wasEmpty||cur===D.meta.bkHash){
+    if(document.querySelector('.modal-bg')) return; // on réessaiera au prochain contrôle
+    try{ if(await loadRemote()) toast(wasEmpty?`Sauvegarde récupérée ✓ (enregistrée sur ${info.device||'un autre appareil'} ${fmtWhen(info.savedAt)})`:`Mis à jour avec les changements faits sur ${info.device||'un autre appareil'} ✓`); }
+    catch(e){ toast(e.message,true); }
+  } else askConflict(info);
+}
+function askConflict(info){
+  if(bkAsking) return; bkAsking=true;
+  modal(`<h2>☁︎ Deux versions différentes</h2>
+    <p>La sauvegarde en ligne a été modifiée sur <b>${esc(info.device||'un autre appareil')}</b> ${esc(fmtWhen(info.savedAt))}, et cet appareil a aussi des changements qui ne sont pas encore en ligne.</p>
+    <p>Laquelle garder ?</p>
+    <p class="small muted">L'autre ne sera pas perdue : la version de cet appareil est gardée en copie sur l'appareil, et la version en ligne remplacée est copiée dans le dossier Drive « Planning – Sauvegardes ».</p>
+    <div class="actions"><button class="btn" id="k-mine">Garder celle de cet appareil</button><span class="spacer"></span><button class="btn primary" id="k-theirs">Prendre la version en ligne</button></div>`,
+  (bg,close)=>{
+    const iv=setInterval(()=>{ if(!bg.isConnected){ bkAsking=false; clearInterval(iv); } },400); // fermée sans choisir : on redemandera
+    $('#k-theirs',bg).onclick=async()=>{ close(); bkAsking=false; try{ if(await loadRemote()) toast('Version en ligne chargée ✓'); }catch(e){ toast(e.message,true); } };
+    $('#k-mine',bg).onclick=async()=>{ close(); bkAsking=false; await backupNow(true,true); };
+  });
+}
+async function openBackupHistory(){
+  let r; try{ r=await api({action:'backupList'}); }catch(e){ toast(e.message,true); return; }
+  const label=f=>{ const m=f.name.match(/^planning-(\d{4}-\d{2}-\d{2})(?:-(\d{2}h\d{2})-remplacee)?\.json$/);
+    return m?fmtDay(m[1],true)+' '+m[1].slice(0,4)+(m[2]?' · version remplacée à '+m[2]:m[1]===todayIso()?' · état actuel du jour':' · état en fin de journée'):f.name; };
+  modal(`<h2>Versions précédentes</h2><div class="muted">Copies gardées dans le dossier Drive « Planning – Sauvegardes ». Restaurer une copie remplace les données de cet appareil, puis devient la version en ligne.</div>
+    ${r.files.length?`<table class="list" style="margin-top:10px"><tbody>${r.files.map(f=>`<tr><td>${esc(label(f))}<div class="small muted">enregistrée ${esc(fmtWhen(f.updated))} · ${Math.max(1,Math.round(f.size/1024))} Ko</div></td>
+      <td style="text-align:right"><button class="btn sm" data-snap="${esc(f.id)}">Restaurer</button></td></tr>`).join('')}</tbody></table>`:'<p class="muted">Aucune copie pour l\'instant.</p>'}
+    <div class="actions"><span class="spacer"></span><button class="btn" id="h-close">Fermer</button></div>`,
+  (bg,close)=>{
+    $('#h-close',bg).onclick=close;
+    $$('[data-snap]',bg).forEach(b=>b.onclick=async()=>{
+      if(!confirm('Remplacer les données de cet appareil par cette copie ?')) return;
+      close(); try{ if(await loadRemote(b.dataset.snap)) toast('Copie restaurée ✓ Elle devient la version en ligne.'); }catch(e){ toast(e.message,true); }
+    });
+  });
+}
+
+/* =========================================================
+   iPad / iPhone (v1.6) : lien d'installation et code de l'app
+   Le lien « …/gerer/#setup=… » porte l'URL et le jeton dans le fragment (#),
+   qui n'est jamais envoyé à un serveur. Il reste dans l'adresse tant que l'app
+   n'est pas ouverte depuis l'écran d'accueil, pour qu'iOS le garde en l'ajoutant
+   (l'app de l'écran d'accueil a son propre stockage, vide au départ).
+   ========================================================= */
+const LOCK_KEY='planning.lock', LOCK_AFTER=5*60*1000;
+const isTouch = () => window.matchMedia('(pointer:coarse)').matches;
+const isStandalone = () => !!(navigator.standalone||window.matchMedia('(display-mode: standalone)').matches);
+function managerLink(){
+  if(D.config.managerLink) return D.config.managerLink;
+  const p=D.config.phoneLink; return p?p.split('?')[0].replace(/\/?$/,'/')+'gerer/':'';
+}
+function parseSetup(str){
+  const m=String(str||'').match(/#setup=([^&\s]+)/); if(!m) return null;
+  try{ const s=JSON.parse(atob(decodeURIComponent(m[1])));
+    if(!/^https:\/\//.test(s.u||'')&&!/^http:\/\/localhost[:/]/.test(s.u||'')) return null;
+    return {u:s.u,t:String(s.t||''),p:/^https:\/\//.test(s.p||'')?s.p:''};
+  }catch(e){ return null; }
+}
+function applySetupLink(){
+  const s=parseSetup(location.hash); if(!s) return null;
+  if(isStandalone()){ try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){} }
+  if(D.config.apiUrl) return null; // déjà connecté : on ne change rien
+  D.config.apiUrl=s.u; D.config.token=s.t; if(s.p&&!D.config.phoneLink) D.config.phoneLink=s.p; persist();
+  return {standalone:isStandalone()};
+}
+function afterSetup(s){
+  toast('Connecté ✓');
+  if(!isTouch()) return;
+  if(!s.standalone) modal(`<h2>📲 Dernière étape</h2><p>Pour avoir l'app sur l'écran d'accueil :</p>
+      <ol><li>touchez <b>Partager</b> (le carré avec la flèche) ;</li><li>choisissez <b>Sur l'écran d'accueil</b> › <b>Ajouter</b> ;</li><li>ouvrez <b>Gestion GF</b> depuis l'écran d'accueil.</li></ol>
+      <p class="small muted">L'app de l'écran d'accueil se connecte toute seule et récupère les données.</p>
+      <div class="actions"><span class="spacer"></span><button class="btn primary" id="hs-ok">OK</button></div>`,
+    (bg,close)=>{ $('#hs-ok',bg).onclick=close; });
+  else if(!hasLock()) chooseLock(true);
+}
+function hasLock(){ try{ return !!localStorage.getItem(LOCK_KEY); }catch(e){ return false; } }
+async function lockHash(code,salt){
+  const s=salt+':'+code;
+  try{ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+  catch(e){ return hashStr(s); }
+}
+function chooseLock(first){
+  modal(`<h2>🔒 Code de l'app</h2><div class="muted">${first?'Cet appareil peut modifier le planning : protégez-le par un code. ':''}4 à 8 chiffres, demandé à l'ouverture et après 5 minutes en arrière-plan.</div>
+    <label>Nouveau code</label><input type="password" inputmode="numeric" pattern="[0-9]*" id="lk1" maxlength="8" autocomplete="new-password">
+    <label>Le retaper</label><input type="password" inputmode="numeric" pattern="[0-9]*" id="lk2" maxlength="8" autocomplete="new-password">
+    <div class="actions">${first?'<button class="btn" id="lk-skip">Plus tard</button>':''}<span class="spacer"></span><button class="btn primary" id="lk-ok">Enregistrer</button></div>`,
+  (bg,close)=>{
+    if(first) $('#lk-skip',bg).onclick=close;
+    $('#lk-ok',bg).onclick=async()=>{ const a=$('#lk1',bg).value, b=$('#lk2',bg).value;
+      if(!/^\d{4,8}$/.test(a)){ toast('Le code doit faire 4 à 8 chiffres.',true); return; }
+      if(a!==b){ toast('Les deux codes sont différents.',true); return; }
+      const salt=uid(); localStorage.setItem(LOCK_KEY,JSON.stringify({salt,h:await lockHash(a,salt)}));
+      close(); toast('Code enregistré ✓'); if(view==='settings') render(); };
+  });
+}
+let lockFails=0, lockUntil=0, hiddenAt=0;
+function showLock(){
+  if(!hasLock()||$('#lock')) return;
+  $$('.modal-bg').forEach(m=>m.remove());
+  const el=document.createElement('div'); el.id='lock';
+  el.innerHTML=`<div class="lockbox"><div style="font-size:36px">🔒</div><h2>${esc(D.settings.storeName)}</h2><p class="muted" style="margin:4px 0 0">Code de l'app</p>
+    <input type="password" inputmode="numeric" pattern="[0-9]*" id="lk-in" maxlength="8" autocomplete="current-password">
+    <button class="btn primary" id="lk-go">Déverrouiller</button><p class="warnline small" id="lk-err" style="min-height:18px"></p>
+    <button class="btn sm" id="lk-forgot" style="margin-top:20px">Code oublié ?</button></div>`;
+  document.body.appendChild(el);
+  const go=async()=>{
+    if(Date.now()<lockUntil){ $('#lk-err').textContent='Trop d\'essais : patientez une minute.'; return; }
+    let L; try{ L=JSON.parse(localStorage.getItem(LOCK_KEY)); }catch(e){ L=null; }
+    if(!L||await lockHash($('#lk-in').value,L.salt)===L.h){ lockFails=0; el.remove(); return; }
+    $('#lk-in').value=''; lockFails++;
+    if(lockFails>=5){ lockFails=0; lockUntil=Date.now()+60000; $('#lk-err').textContent='Trop d\'essais : patientez une minute.'; }
+    else $('#lk-err').textContent='Code incorrect.';
+  };
+  $('#lk-go').onclick=go; $('#lk-in').onkeydown=e=>{ if(e.key==='Enter') go(); };
+  $('#lk-forgot').onclick=async()=>{
+    if(!confirm('Effacer les données de cet appareil et le code ?\n\nTout est dans la sauvegarde en ligne : rouvrez ensuite le lien d\'installation (ou l\'app depuis l\'écran d\'accueil) pour tout récupérer.')) return;
+    if(bkOn()&&bkPending()) await Promise.race([backupNow(false),new Promise(r=>setTimeout(r,6000))]); // dernières modifications envoyées d'abord
+    localStorage.removeItem(KEY); localStorage.removeItem(LOCK_KEY); location.reload();
+  };
+  setTimeout(()=>{ const i=$('#lk-in'); if(i) i.focus(); },60);
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden') hiddenAt=Date.now();
+  else if(hiddenAt&&Date.now()-hiddenAt>LOCK_AFTER) showLock();
+});
+
+/* =========================================================
+   Démarrage
+   ========================================================= */
+const setupDone=applySetupLink();
+if(!D.config.apiUrl&&isTouch()) view='settings';
+render();
+showLock();
+window.matchMedia('(max-width:700px)').addEventListener('change',()=>render()); // rotation, fenêtre redimensionnée
+if(D.config.apiUrl){ sync(false).then(checkRemote).then(()=>{ if(setupDone) afterSetup(setupDone); }); }
+setInterval(()=>{ if(D.config.apiUrl) sync(false).then(checkRemote); },3*60*1000);
+setInterval(()=>{ if(bkOn()&&!bkBusy&&!bkAsking&&bkPending()) backupNow(false); },60*1000); // reprise après une coupure réseau
+window.addEventListener('online',()=>{ if(bkOn()) backupNow(false); });
+// retour sur l'app (autre fenêtre, iPad réveillé…) : un autre appareil a peut-être enregistré entre-temps
+const onBack=()=>{ if(document.visibilityState==='visible'&&Date.now()-bkLastCheck>20000) checkRemote(); };
+document.addEventListener('visibilitychange',onBack); window.addEventListener('focus',onBack);
+// fermeture d'onglet / mise en veille d'un navigateur : dernier envoi sans attendre la réponse
+window.addEventListener('pagehide',()=>{ try{
+  if(!bkOn()||bkAsking||!navigator.sendBeacon||!bkPending()) return;
+  const txt=JSON.stringify(backupData());
+  navigator.sendBeacon(D.config.apiUrl,new Blob([JSON.stringify({action:'backupSave',token:D.config.token,data:txt,hash:hashStr(txt),baseRev:+D.meta.bkRev||0,device:deviceName()})],{type:'text/plain'}));
+}catch(e){} });
+// utilisé par l'app Mac à la fermeture : 'ok' | 'off' (pas connecté) | 'fail' (pas de réseau, ou conflit à régler)
+window.planningFlush=async()=>{ if(!bkOn()) return 'off'; if(!bkPending()) return 'ok';
+  const ok=await Promise.race([backupNow(false),new Promise(r=>setTimeout(()=>r(false),8000))]); return ok?'ok':'fail'; };
+try{ if(window.Notification&&Notification.permission==='default') Notification.requestPermission(); }catch(e){}
+window.planningIsDirty=()=>!!D.meta.dirty; // utilisé par l'app Mac pour avertir à la fermeture
+</script>
+</body>
+</html>

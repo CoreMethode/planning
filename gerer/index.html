@@ -219,12 +219,16 @@ const ABS_TYPES = {
 };
 const STATUS = {pending:'En attente',approved:'Acceptée',refused:'Refusée',cancelled:'Annulée'};
 
+/* Postes (v1.7) : inRecap = la personne apparaît dans le récap paie (les extras sont parfois gérés à part) */
+const CONTRACTS={CDI:'CDI',CDD:'CDD',autre:'Autre'};
+function defaultRoles(){ return [{id:'r-vente',name:'Vendeur·se',inRecap:true},{id:'r-resp',name:'Responsable',inRecap:true},{id:'r-extra',name:'Extra',inRecap:true}]; }
 function defaults(){
   return {
     settings:{
       storeName:'Mon magasin',
       hours:{0:{closed:true,open:'11:00',close:'19:00'},1:{open:'10:00',close:'20:00'},2:{open:'10:00',close:'20:00'},3:{open:'10:00',close:'20:00'},4:{open:'10:00',close:'20:00'},5:{open:'10:00',close:'20:00'},6:{open:'10:00',close:'20:00'}},
       specialDays:[], minStaff:2, notifyEmail:'', accountantEmail:'',
+      roles:defaultRoles(),
       holidaysFR:true, premiums:{sunday:0,holiday:0}, closedHolidays:['Jour de l\'an','Fête du Travail','Noël'],
       coverage:[{id:'c1',days:[1,2,3,4,5,6],from:'10:00',to:'20:00',min:2}],
       templates:[{label:'Ouverture',start:'09:30',end:'17:00',breakMin:60},{label:'Fermeture',start:'12:30',end:'20:15',breakMin:60},{label:'Journée',start:'11:00',end:'19:00',breakMin:60},{label:'Matin court',start:'09:30',end:'14:00',breakMin:0}]
@@ -239,6 +243,16 @@ function defaults(){
     meta:{dirty:false,publishedAt:null,lastSync:null,seenRequests:[]}
   };
 }
+/* Rattache chaque personne à un poste de la liste (l'ancien champ libre « Poste » devient un poste) ; e.role garde le nom, lu par le serveur et le portail */
+function migrateRoles(d){
+  if(!Array.isArray(d.settings.roles)) d.settings.roles=defaultRoles();
+  (d.employees||[]).forEach(e=>{
+    let r=e.roleId&&d.settings.roles.find(x=>x.id===e.roleId);
+    if(!r&&e.role&&e.role.trim()){ const n=e.role.trim(); r=d.settings.roles.find(x=>x.name.toLowerCase()===n.toLowerCase());
+      if(!r){ r={id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:n,inRecap:true}; d.settings.roles.push(r); } }
+    e.roleId=r?r.id:''; e.role=r?r.name:'';
+  });
+}
 let D = load();
 function load(){
   try{
@@ -251,6 +265,7 @@ function load(){
       // anciens congés acceptés (avant v1.2) → absences
       d.requests.filter(r=>r.status==='approved'&&r.type==='conge'&&!r.timeFrom&&!d.absences.some(a=>a.requestId===r.id))
         .forEach(r=>d.absences.push({id:'a'+r.id,empId:r.empId,type:'conge_paye',from:r.dateFrom,to:r.dateTo||r.dateFrom,note:r.message||'',requestId:r.id}));
+      migrateRoles(d);
       if(!d.settings.coverage||!Array.isArray(d.settings.coverage)) d.settings.coverage=[{id:'c1',days:[0,1,2,3,4,5,6],from:'10:00',to:'20:00',min:+d.settings.minStaff||2}];
       return d; }
   }catch(e){ console.error(e); }
@@ -1011,10 +1026,11 @@ function overtimeOf(h,c){ // heures sup. (temps plein) ou complémentaires (temp
 }
 function computeRecap(from,to){
   const rows=[], detail=[], weeks=[];
-  const people=D.employees.filter(e=>!isViewer(e)&&(e.active!==false||D.shifts.some(s=>s.empId===e.id&&s.date>=from&&s.date<=to)));
+  const concerned=D.employees.filter(e=>!isViewer(e)&&(e.active!==false||D.shifts.some(s=>s.empId===e.id&&s.date>=from&&s.date<=to)));
+  const people=concerned.filter(inRecap), excluded=concerned.filter(e=>!inRecap(e));
   people.forEach(e=>{
     const c=+e.contractHours||0;
-    const r={id:e.id,name:e.name,contract:c,base:c*52/12,planned:0,worked:0,sunday:0,holiday:0,special:0,specialRates:new Set(),hs25:0,hs50:0,hc10:0,hc25:0,lateN:0,lateMin:0,abs:{}};
+    const r={id:e.id,name:e.name,role:roleOf(e)?.name||'',ctype:CONTRACTS[e.contractType]?CONTRACTS[e.contractType]+(e.contractType==='CDD'&&e.contractEnd?' (fin '+e.contractEnd.split('-').reverse().join('/')+')':''):'',contract:c,base:c*52/12,planned:0,worked:0,sunday:0,holiday:0,special:0,specialRates:new Set(),hs25:0,hs50:0,hc10:0,hc25:0,lateN:0,lateMin:0,abs:{}};
     const mine=D.shifts.filter(s=>s.empId===e.id&&s.date>=from&&s.date<=to).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
     mine.forEach(s=>{ const A=actualOf(s), P=premiumOf(s.date);
       r.planned+=shiftHours(s); r.worked+=A.worked;
@@ -1035,13 +1051,15 @@ function computeRecap(from,to){
     rows.push(r);
   });
   detail.sort((a,b)=>(a[0]+a[2]).localeCompare(b[0]+b[2]));
-  return {rows,detail,weeks};
+  return {rows,detail,weeks,excluded};
 }
+const roleOf = e => D.settings.roles.find(r=>r.id===e.roleId);
+const inRecap = e => (roleOf(e)||{}).inRecap!==false;
 function absText(abs){ return Object.entries(abs).filter(([,n])=>n>0).map(([k,n])=>`${ABS_TYPES[k]?.short||k} ${n} j`).join(', '); }
 function recapTables(R){
   const P=D.settings.premiums;
-  const sumHead=['Salarié·e','Contrat h/sem.','Base mensuelle','Heures planifiées','Heures travaillées','dont dimanche'+(P.sunday?' (+'+P.sunday+' %)':''),'dont férié'+(P.holiday?' (+'+P.holiday+' %)':''),'dont jours majorés','HS 25 %','HS 50 %','HC 10 %','HC 25 %','Retards (nb)','Retards (min)','Absences'];
-  const sumRows=R.rows.map(r=>[r.name,r.contract?num(r.contract):'',r.contract?num(r.base):'',num(r.planned),num(r.worked),num(r.sunday),num(r.holiday),num(r.special)+(r.specialRates.size?' ('+[...r.specialRates].map(x=>'+'+x+' %').join(', ')+')':''),
+  const sumHead=['Salarié·e','Poste','Contrat','Contrat h/sem.','Base mensuelle','Heures planifiées','Heures travaillées','dont dimanche'+(P.sunday?' (+'+P.sunday+' %)':''),'dont férié'+(P.holiday?' (+'+P.holiday+' %)':''),'dont jours majorés','HS 25 %','HS 50 %','HC 10 %','HC 25 %','Retards (nb)','Retards (min)','Absences'];
+  const sumRows=R.rows.map(r=>[r.name,r.role,r.ctype,r.contract?num(r.contract):'',r.contract?num(r.base):'',num(r.planned),num(r.worked),num(r.sunday),num(r.holiday),num(r.special)+(r.specialRates.size?' ('+[...r.specialRates].map(x=>'+'+x+' %').join(', ')+')':''),
     num(r.hs25),num(r.hs50),num(r.hc10),num(r.hc25),String(r.lateN),String(r.lateMin),absText(r.abs)]);
   return {summary:{header:sumHead,rows:sumRows},
     weeks:{header:['Salarié·e','Semaine','Heures travaillées','Contrat','HS 25 %','HS 50 %','HC 10 %','HC 25 %'],rows:R.weeks},
@@ -1050,14 +1068,15 @@ function recapTables(R){
 function renderPayroll(){
   const {from,to}=monthBounds(payMonth), R=computeRecap(from,to), T=recapTables(R);
   const [y,m]=payMonth.split('-').map(Number), label=new Date(y,m-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
-  const unfilled=D.shifts.filter(s=>s.date>=from&&s.date<=to&&s.date<todayIso()&&!s.actual).length;
+  const inc=new Set(R.rows.map(r=>r.id)), unfilled=D.shifts.filter(s=>inc.has(s.empId)&&s.date>=from&&s.date<=to&&s.date<todayIso()&&!s.actual).length;
   let h=topBar('Récap paie',`<input type="month" id="pm" value="${payMonth}" style="width:170px">`);
   h+=`<div class="top noprint" style="margin-top:-6px"><button class="btn primary" id="pay-send">✉️ Envoyer au comptable</button><button class="btn" id="pay-print">Imprimer / PDF</button><button class="btn" id="pay-csv">Exporter (.csv)</button>
     <span class="muted small">${D.settings.accountantEmail?'Envoi à '+esc(D.settings.accountantEmail):'Renseignez l\'e-mail du cabinet dans Magasin.'}</span></div>`;
   h+=`<div class="card"><h3>${esc(D.settings.storeName)} — récapitulatif des heures, ${esc(label)}</h3>
     <p class="small muted" style="margin-top:-4px">Du ${esc(fmtDay(from,true))} au ${esc(fmtDay(to,true))} · heures sup./complémentaires calculées par semaine civile (lun.–dim.), rattachées au mois où la semaine se termine. Absences : jours ouvrables (lun.–sam. hors fériés), sauf maladie et accident du travail en jours calendaires.</p>
+    ${R.excluded.length?`<p class="small noprint" style="background:var(--soft);border-radius:8px;padding:8px 10px">Non inclus dans ce récap (poste géré à part) : ${R.excluded.map(e=>`<b>${esc(e.name)}</b> (${esc(roleOf(e)?.name||'')})`).join(', ')}. <a href="#" id="pay-roles">Changer dans Équipe › Gérer les postes</a></p>`:''}
     ${unfilled?`<p class="warnline small noprint">${unfilled} créneau(x) passé(s) sans « Réalisé » renseigné : comptés comme faits comme prévu.</p>`:''}
-    <div style="overflow-x:auto"><table class="list recap"><thead><tr>${T.summary.header.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${T.summary.rows.map(r=>`<tr>${r.map((c,i)=>`<td${i&&i<14?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <div style="overflow-x:auto"><table class="list recap"><thead><tr>${T.summary.header.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${T.summary.rows.map(r=>`<tr>${r.map((c,i)=>`<td${i>=3&&i<16?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <label>Commentaire pour le cabinet (facultatif)</label><textarea id="pay-notes" style="min-height:70px" placeholder="ex. prime de fin d'année pour…, entrée de…, sortie de…">${esc(payNotes)}</textarea></div>`;
   h+=`<div class="card"><h3>Détail par semaine</h3><div style="overflow-x:auto"><table class="list recap"><thead><tr>${T.weeks.header.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${T.weeks.rows.map(r=>`<tr>${r.map((c,i)=>`<td${i>1?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="8" class="muted">Aucune semaine</td></tr>'}</tbody></table></div></div>`;
   h+=`<div class="card"><h3>Détail par jour</h3><div style="overflow-x:auto"><table class="list recap"><thead><tr>${T.detail.header.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${T.detail.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="10" class="muted">Rien sur ce mois</td></tr>'}</tbody></table></div></div>`;
@@ -1065,6 +1084,7 @@ function renderPayroll(){
   $('#pm').onchange=e=>{ if(e.target.value){ payMonth=e.target.value; render(); } };
   $('#pay-notes').oninput=e=>{ payNotes=e.target.value; };
   $('#pay-print').onclick=()=>window.print();
+  if($('#pay-roles')) $('#pay-roles').onclick=ev=>{ ev.preventDefault(); editRoles(); };
   $('#pay-csv').onclick=()=>{
     const q=v=>{ v=String(v??''); return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
     const block=(t,tb)=>[t,tb.header.map(q).join(';'),...tb.rows.map(r=>r.map(q).join(';'))].join('\n');
@@ -1088,23 +1108,26 @@ function renderPayroll(){
    ========================================================= */
 function renderTeam(){
   let h=topBar('Équipe');
-  h+=`<div class="card"><table class="list"><thead><tr><th></th><th>Nom</th><th>Poste</th><th>Accès</th><th>Contrat h/sem.</th><th>Règles</th><th>Code PIN</th><th>Actif</th><th></th></tr></thead><tbody>`+
+  h+=`<div class="card"><div style="overflow-x:auto"><table class="list" style="min-width:1180px"><thead><tr><th></th><th>Nom</th><th>Poste</th><th>Contrat</th><th>Accès</th><th>Contrat h/sem.</th><th>Règles</th><th>Code PIN</th><th>Actif</th><th></th></tr></thead><tbody>`+
     D.employees.map(e=>`<tr data-id="${esc(e.id)}"><td style="width:40px"><input type="color" data-k="color" value="${esc(e.color)}"></td>
-      <td><input type="text" data-k="name" value="${esc(e.name)}"></td>
-      <td><input type="text" data-k="role" value="${esc(e.role||'')}" placeholder="ex. Vendeur·se"></td>
+      <td style="min-width:130px"><input type="text" data-k="name" value="${esc(e.name)}"></td>
+      <td style="width:150px"><select data-k="roleId"><option value="">—</option>${D.settings.roles.map(r=>`<option value="${esc(r.id)}" ${r.id===e.roleId?'selected':''}>${esc(r.name)}${r.inRecap===false?' (hors récap)':''}</option>`).join('')}</select></td>
+      <td style="width:150px">${isViewer(e)?'':`<select data-k="contractType"><option value="">—</option>${Object.entries(CONTRACTS).map(([k,l])=>`<option value="${k}" ${e.contractType===k?'selected':''}>${l}</option>`).join('')}</select>
+        ${e.contractType==='CDD'?`<input type="date" data-k="contractEnd" value="${esc(e.contractEnd||'')}" title="Fin du CDD" style="margin-top:4px">`:''}${e.contractType==='CDD'&&e.contractEnd&&e.contractEnd<addDays(todayIso(),31)?`<div class="small ${e.contractEnd<todayIso()?'warnline':'muted'}">${e.contractEnd<todayIso()?'CDD terminé':'Fin le '+esc(fmtDay(e.contractEnd))}</div>`:''}`}</td>
       <td style="width:170px"><select data-k="kind"><option value="staff">Planning + portail</option><option value="viewer" ${isViewer(e)?'selected':''}>Portail seulement</option></select></td>
       ${isViewer(e)?`<td colspan="2" class="small muted">Voit tout le planning de l'équipe sur le portail, sans apparaître au planning ni au récap.</td>`:`<td style="width:100px"><input type="number" data-k="contractHours" min="0" max="48" step="0.5" value="${esc(e.contractHours||'')}"></td>
       <td><button class="btn sm" data-rules>Règles…</button> <span class="small muted">${esc(rulesSummary(e))}</span></td>`}
       <td style="width:130px"><span style="font-family:ui-monospace,monospace;font-size:15px">${esc(e.pin)}</span> <button class="btn sm" data-newpin title="Nouveau code">↻</button></td>
       <td style="width:60px"><input type="checkbox" data-k="active" ${e.active!==false?'checked':''}></td>
       <td style="width:200px;text-align:right;white-space:nowrap"><button class="btn sm" data-share title="Copier le message d'accès">Copier l'accès</button> <button class="btn sm danger" data-del>✕</button></td></tr>`).join('')+
-    `</tbody></table><div style="margin-top:12px"><button class="btn primary" id="addEmp">＋ Ajouter une personne</button></div></div>
+    `</tbody></table></div><div style="margin-top:12px"><button class="btn primary" id="addEmp">＋ Ajouter une personne</button> <button class="btn" id="rolesBtn">Gérer les postes…</button></div></div>
     <div class="card help">Chaque personne se connecte sur la page mobile avec son prénom et son <b>code PIN</b>. « Copier l'accès » prépare un message (lien + code) à envoyer par SMS ou WhatsApp. Après un ajout ou un changement de code, cliquez sur <b>Publier</b>.<br>Décocher « Actif » masque la personne du planning et lui retire l'accès, sans effacer son historique.<br><b>Portail seulement</b> : pour la direction ou le/la franchisé·e : accès en lecture à tout le planning, sans apparaître dans les plannings ni le récap.</div>`;
   $('#main').innerHTML=h; bindTop(); renderFoot();
-  $('#addEmp').onclick=()=>{ D.employees.push({id:uid(),name:'Nouvelle personne',role:'',color:COLORS[D.employees.length%COLORS.length],contractHours:35,pin:genPin(),active:true}); save(true); render(); const ins=$$('input[data-k=name]'); ins[ins.length-1].select(); };
+  $('#rolesBtn').onclick=editRoles;
+  $('#addEmp').onclick=()=>{ const r0=D.settings.roles[0]; D.employees.push({id:uid(),name:'Nouvelle personne',roleId:r0?r0.id:'',role:r0?r0.name:'',contractType:'CDI',color:COLORS[D.employees.length%COLORS.length],contractHours:35,pin:genPin(),active:true}); save(true); render(); const ins=$$('input[data-k=name]'); ins[ins.length-1].select(); };
   $$('tr[data-id]').forEach(tr=>{
     const e=emp(tr.dataset.id);
-    $$('[data-k]',tr).forEach(inp=>inp.onchange=()=>{ const k=inp.dataset.k; e[k]=k==='active'?inp.checked:k==='contractHours'?(+inp.value||0):inp.value.trim(); save(true); renderFoot(); if(k==='name'&&!e.name){e.name='Sans nom';render();} if(k==='kind'){ if(e.kind==='viewer'){ const f=D.shifts.filter(s=>s.empId===e.id&&s.date>=todayIso()); if(f.length&&confirm(`Retirer les ${f.length} créneau(x) à venir de ${e.name} ?`)) D.shifts=D.shifts.filter(s=>!f.includes(s)); } render(); } });
+    $$('[data-k]',tr).forEach(inp=>inp.onchange=()=>{ const k=inp.dataset.k; e[k]=k==='active'?inp.checked:k==='contractHours'?(+inp.value||0):inp.value.trim(); if(k==='roleId') e.role=(D.settings.roles.find(r=>r.id===e.roleId)||{}).name||''; if(k==='contractType'&&e.contractType!=='CDD') delete e.contractEnd; save(true); renderFoot(); if(k==='contractType'||k==='contractEnd') render(); if(k==='name'&&!e.name){e.name='Sans nom';render();} if(k==='kind'){ if(e.kind==='viewer'){ const f=D.shifts.filter(s=>s.empId===e.id&&s.date>=todayIso()); if(f.length&&confirm(`Retirer les ${f.length} créneau(x) à venir de ${e.name} ?`)) D.shifts=D.shifts.filter(s=>!f.includes(s)); } render(); } });
     if($('[data-rules]',tr)) $('[data-rules]',tr).onclick=()=>editRules(e);
     $('[data-newpin]',tr).onclick=()=>{ if(confirm(`Générer un nouveau code pour ${e.name} ? L'ancien ne marchera plus après publication.`)){ e.pin=genPin(); save(true); render(); } };
     $('[data-del]',tr).onclick=()=>{ const n=D.shifts.filter(s=>s.empId===e.id).length; if(confirm(`Supprimer ${e.name} et ses ${n} créneau(x) ?\n(Pour un départ, préférez décocher « Actif ».)`)){ D.employees=D.employees.filter(x=>x.id!==e.id); D.shifts=D.shifts.filter(s=>s.empId!==e.id); save(true); render(); } };
@@ -1112,6 +1135,33 @@ function renderTeam(){
       if(!D.config.apiUrl){ toast('Connectez d\'abord l\'app à Google (onglet Connexion).',true); return; }
       const txt=`Bonjour ${e.name} ! Voici le planning de ${D.settings.storeName} : ${staffLink()}\nTon code PIN : ${e.pin}\nAstuce : ajoute la page à ton écran d'accueil (Partager › Sur l'écran d'accueil).`;
       copyText(txt).then(()=>toast('Message copié ✓'));
+    };
+  });
+}
+function editRoles(){
+  const roles=JSON.parse(JSON.stringify(D.settings.roles));
+  const count=id=>D.employees.filter(e=>e.roleId===id).length;
+  modal(`<h2>Postes</h2><div class="muted">Le poste s'affiche dans l'équipe, sur le portail et dans le récap paie. Décochez « Récap paie » pour un poste géré à part (ex. extras) : ces personnes n'apparaîtront plus dans le récap envoyé au comptable.</div>
+    <table class="list" style="margin-top:10px"><thead><tr><th>Poste</th><th style="text-align:center">Récap paie</th><th></th></tr></thead><tbody id="rl"></tbody></table>
+    <button class="btn sm" id="rl-add" style="margin-top:10px">＋ Ajouter un poste</button>
+    <div class="actions"><span class="spacer"></span><button class="btn" id="rl-cancel">Annuler</button><button class="btn primary" id="rl-ok">Enregistrer</button></div>`,
+  (bg,close)=>{
+    const draw=()=>{ $('#rl',bg).innerHTML=roles.map((r,i)=>`<tr><td><input type="text" data-i="${i}" maxlength="40" value="${esc(r.name)}"><div class="small muted">${count(r.id)} personne(s)</div></td>
+      <td style="text-align:center"><input type="checkbox" data-rc="${i}" ${r.inRecap!==false?'checked':''}></td><td style="text-align:right"><button class="btn sm danger" data-rd="${i}" title="Supprimer">✕</button></td></tr>`).join('');
+      $$('[data-i]',bg).forEach(x=>x.oninput=()=>{ roles[+x.dataset.i].name=x.value; });
+      $$('[data-rc]',bg).forEach(x=>x.onchange=()=>{ roles[+x.dataset.rc].inRecap=x.checked; });
+      $$('[data-rd]',bg).forEach(x=>x.onclick=()=>{ const r=roles[+x.dataset.rd], n=count(r.id);
+        if(n&&!confirm(`${n} personne(s) ont le poste « ${r.name} ». Le supprimer quand même ? Elles n'auront plus de poste.`)) return;
+        roles.splice(+x.dataset.rd,1); draw(); }); };
+    draw();
+    $('#rl-add',bg).onclick=()=>{ roles.push({id:uid(),name:'',inRecap:true}); draw(); const ins=$$('[data-i]',bg); ins[ins.length-1].focus(); };
+    $('#rl-cancel',bg).onclick=close;
+    $('#rl-ok',bg).onclick=()=>{
+      const clean=roles.map(r=>({...r,name:r.name.trim()})).filter(r=>r.name);
+      const names=clean.map(r=>r.name.toLowerCase()); if(new Set(names).size!==names.length){ toast('Deux postes ont le même nom.',true); return; }
+      D.settings.roles=clean;
+      D.employees.forEach(e=>{ const r=clean.find(x=>x.id===e.roleId); e.roleId=r?r.id:''; e.role=r?r.name:''; });
+      save(true); close(); render(); toast('Postes enregistrés ✓');
     };
   });
 }

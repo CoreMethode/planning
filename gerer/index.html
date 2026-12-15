@@ -173,7 +173,19 @@ details summary{cursor:pointer;font-weight:600}
   table.grid{min-width:0;font-size:11px}
   .cell .add{display:none!important}
   @page{size:A4 landscape;margin:10mm}
+  /* v1.7.1 : récap paie lisible sur une page A4 paysage (toutes les colonnes, en-têtes sur plusieurs lignes) */
+  .top input,.pill,.bkdot{display:none!important}
+  .top h1{font-size:16px}
+  .card{border:0;padding:0;margin-bottom:7mm;break-inside:auto}
+  .card div[style*="overflow-x"]{overflow:visible!important}
+  table.recap{width:100%}
+  table.recap th,table.recap td{font-size:10px;padding:3px 5px;white-space:normal;vertical-align:top}
+  table.recap td.n{white-space:nowrap}
+  table.recap thead{display:table-header-group}
+  table.recap tr{break-inside:avoid}
+  .printonly{display:block!important}
 }
+.printonly{display:none}
 </style>
 </head>
 <body>
@@ -432,7 +444,7 @@ function renderPlanning(){
     <button class="btn sm" id="restW" title="Marque en repos chaque jour ouvert où une personne n'a ni créneau ni absence">🛌 Jours libres → repos</button>
     <button class="btn sm" id="copyW">Copier la semaine précédente</button>
     <button class="btn sm" id="clearW">Vider la semaine</button>
-    <button class="btn sm" id="printW">Imprimer</button>
+    <button class="btn sm" id="printW">Imprimer</button>${window.planningShell?'<button class="btn sm" id="pdfW">Enregistrer en PDF</button>':''}
     <span class="muted small">Cliquez dans une case pour ajouter un créneau, sur un créneau pour le modifier. <span class="tag o">O</span> ouvre · <span class="tag f">F</span> ferme.</span></div>`;
   if(!emps.length){
     h+=`<div class="card help">Commencez par ajouter l'équipe dans <b>Équipe</b> et les horaires dans <b>Magasin</b>.</div>`;
@@ -477,6 +489,7 @@ function renderPlanning(){
   $('#nextW').onclick=()=>{week=addDays(week,7);render();};
   $('#todayW').onclick=()=>{week=mondayOf(todayIso());render();};
   $('#printW').onclick=()=>window.print();
+  if($('#pdfW')) $('#pdfW').onclick=()=>savePdf(`planning-semaine-${days[0]}.pdf`);
   $('#copyW').onclick=copyPrevWeek;
   $('#autoW').onclick=openAutoPlan;
   $('#clearW').onclick=()=>{ const rw=(D.rest||[]).filter(r=>r.date>=days[0]&&r.date<=days[6]); if(!ws.length&&!rw.length) return;
@@ -1070,20 +1083,22 @@ function renderPayroll(){
   const [y,m]=payMonth.split('-').map(Number), label=new Date(y,m-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
   const inc=new Set(R.rows.map(r=>r.id)), unfilled=D.shifts.filter(s=>inc.has(s.empId)&&s.date>=from&&s.date<=to&&s.date<todayIso()&&!s.actual).length;
   let h=topBar('Récap paie',`<input type="month" id="pm" value="${payMonth}" style="width:170px">`);
-  h+=`<div class="top noprint" style="margin-top:-6px"><button class="btn primary" id="pay-send">✉️ Envoyer au comptable</button><button class="btn" id="pay-print">Imprimer / PDF</button><button class="btn" id="pay-csv">Exporter (.csv)</button>
+  h+=`<div class="top noprint" style="margin-top:-6px"><button class="btn primary" id="pay-send">✉️ Envoyer au comptable</button>${window.planningShell?'<button class="btn" id="pay-pdf">Enregistrer en PDF</button><button class="btn" id="pay-print">Imprimer</button>':'<button class="btn" id="pay-print">Imprimer / PDF</button>'}<button class="btn" id="pay-csv">Exporter (.csv)</button>
     <span class="muted small">${D.settings.accountantEmail?'Envoi à '+esc(D.settings.accountantEmail):'Renseignez l\'e-mail du cabinet dans Magasin.'}</span></div>`;
   h+=`<div class="card"><h3>${esc(D.settings.storeName)} — récapitulatif des heures, ${esc(label)}</h3>
     <p class="small muted" style="margin-top:-4px">Du ${esc(fmtDay(from,true))} au ${esc(fmtDay(to,true))} · heures sup./complémentaires calculées par semaine civile (lun.–dim.), rattachées au mois où la semaine se termine. Absences : jours ouvrables (lun.–sam. hors fériés), sauf maladie et accident du travail en jours calendaires.</p>
     ${R.excluded.length?`<p class="small noprint" style="background:var(--soft);border-radius:8px;padding:8px 10px">Non inclus dans ce récap (poste géré à part) : ${R.excluded.map(e=>`<b>${esc(e.name)}</b> (${esc(roleOf(e)?.name||'')})`).join(', ')}. <a href="#" id="pay-roles">Changer dans Équipe › Gérer les postes</a></p>`:''}
     ${unfilled?`<p class="warnline small noprint">${unfilled} créneau(x) passé(s) sans « Réalisé » renseigné : comptés comme faits comme prévu.</p>`:''}
     <div style="overflow-x:auto"><table class="list recap"><thead><tr>${T.summary.header.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${T.summary.rows.map(r=>`<tr>${r.map((c,i)=>`<td${i>=3&&i<16?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-    <label>Commentaire pour le cabinet (facultatif)</label><textarea id="pay-notes" style="min-height:70px" placeholder="ex. prime de fin d'année pour…, entrée de…, sortie de…">${esc(payNotes)}</textarea></div>`;
+    <p class="printonly" id="pay-notes-print" style="white-space:pre-wrap">${payNotes?'<b>Commentaire :</b> '+esc(payNotes):''}</p>
+    <label class="noprint">Commentaire pour le cabinet (facultatif)</label><textarea class="noprint" id="pay-notes" style="min-height:70px" placeholder="ex. prime de fin d'année pour…, entrée de…, sortie de…">${esc(payNotes)}</textarea></div>`;
   h+=`<div class="card"><h3>Détail par semaine</h3><div style="overflow-x:auto"><table class="list recap"><thead><tr>${T.weeks.header.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${T.weeks.rows.map(r=>`<tr>${r.map((c,i)=>`<td${i>1?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="8" class="muted">Aucune semaine</td></tr>'}</tbody></table></div></div>`;
   h+=`<div class="card"><h3>Détail par jour</h3><div style="overflow-x:auto"><table class="list recap"><thead><tr>${T.detail.header.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${T.detail.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="10" class="muted">Rien sur ce mois</td></tr>'}</tbody></table></div></div>`;
   $('#main').innerHTML=h; bindTop(); renderFoot();
   $('#pm').onchange=e=>{ if(e.target.value){ payMonth=e.target.value; render(); } };
-  $('#pay-notes').oninput=e=>{ payNotes=e.target.value; };
+  $('#pay-notes').oninput=e=>{ payNotes=e.target.value; $('#pay-notes-print').innerHTML=payNotes?'<b>Commentaire :</b> '+esc(payNotes):''; };
   $('#pay-print').onclick=()=>window.print();
+  if($('#pay-pdf')) $('#pay-pdf').onclick=()=>savePdf(`recap-paie-${payMonth}.pdf`);
   if($('#pay-roles')) $('#pay-roles').onclick=ev=>{ ev.preventDefault(); editRoles(); };
   $('#pay-csv').onclick=()=>{
     const q=v=>{ v=String(v??''); return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
@@ -1193,6 +1208,12 @@ function editRules(e){
   });
 }
 function staffLink(){ const p=D.config.phoneLink; return p?p+(p.includes('?')?'&':'?')+'server='+encodeURIComponent(D.config.apiUrl):D.config.apiUrl; }
+/* App Mac : vrai PDF A4 paysage enregistré par l'app (le dialogue d'impression de macOS peut tourner les pages) */
+async function savePdf(name){
+  try{ const r=await window.planningShell.savePdf({name,landscape:true});
+    if(r&&r.ok) toast('PDF enregistré ✓'); else if(r&&r.error) toast('PDF impossible : '+r.error,true); }
+  catch(e){ toast('PDF impossible : '+e.message,true); }
+}
 function copyText(t){ if(navigator.clipboard) return navigator.clipboard.writeText(t).catch(()=>fallbackCopy(t)); fallbackCopy(t); return Promise.resolve(); }
 function fallbackCopy(t){ const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
 

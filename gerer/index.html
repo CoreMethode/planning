@@ -197,7 +197,7 @@ details summary{cursor:pointer;font-weight:600}
     <button data-v="planning" class="on"><span class="ic">🗓</span><span>Planning</span></button>
     <button data-v="requests"><span class="ic">✉️</span><span>Demandes</span> <span class="count" id="reqCount" hidden></span></button>
     <button data-v="absences"><span class="ic">🌴</span><span>Absences</span></button>
-    <button data-v="transport"><span class="ic">🎫</span><span class="lb" data-s="Transport">Transport</span> <span class="count" id="trCount" hidden></span></button>
+    <button data-v="docs"><span class="ic">📄</span><span class="lb" data-s="Docs">Documents</span> <span class="count" id="trCount" hidden></span></button>
     <button data-v="payroll"><span class="ic">💶</span><span class="lb" data-s="Paie">Récap paie</span></button>
     <button data-v="team"><span class="ic">👥</span><span>Équipe</span></button>
     <button data-v="store"><span class="ic">🏬</span><span>Magasin</span></button>
@@ -407,7 +407,7 @@ $$('#nav button').forEach(b=>b.onclick=()=>{ view=b.dataset.v; render(); });
 function render(){
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
   $('#brand').innerHTML = esc(D.settings.storeName)+'<small>Planning</small>';
-  ({planning:isPhone()?renderPhonePlanning:renderPlanning,requests:renderRequests,absences:renderAbsences,transport:renderTransport,payroll:renderPayroll,team:renderTeam,store:renderStore,settings:renderSettings})[view]();
+  ({planning:isPhone()?renderPhonePlanning:renderPlanning,requests:renderRequests,absences:renderAbsences,docs:renderDocs,payroll:renderPayroll,team:renderTeam,store:renderStore,settings:renderSettings})[view]();
   renderFoot();
 }
 function renderFoot(){
@@ -923,6 +923,7 @@ function renderRequests(){
         ${r.timeFrom?' · '+esc(r.timeFrom)+(r.timeTo?'–'+esc(r.timeTo):''):''}${r.swapWith?' · avec <b>'+esc(emp(r.swapWith)?.name||'?')+'</b>':''}
         · reçue le ${r.createdAt?new Date(r.createdAt).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'?'}</div>
       ${r.message?`<div style="margin-top:6px">« ${esc(r.message)} »</div>`:''}
+      ${r.type==='maladie'&&r.status!=='cancelled'?(r.file?`<div style="margin-top:8px"><button class="btn sm" data-sick="${esc(r.id)}">📎 Voir l'arrêt de travail</button></div>`:`<div class="small muted" style="margin-top:6px">Arrêt de travail pas encore joint (la personne peut l'ajouter depuis son téléphone).</div>`):''}
       ${r.response?`<div class="muted" style="margin-top:6px">Votre réponse : ${esc(r.response)}</div>`:''}
       ${r.status==='pending'&&conflicts.length?`<div class="warnline small" style="margin-top:6px">⚠ ${conflicts.length} créneau(x) déjà prévu(s) sur cette période.</div>`:''}
       ${r.type==='echange'&&r.shiftId&&!sh?`<div class="warnline small" style="margin-top:6px">Le créneau concerné n'existe plus.</div>`:''}
@@ -936,6 +937,7 @@ function renderRequests(){
   $$('[data-acc]').forEach(b=>b.onclick=()=>respond(b.dataset.acc,'approved'));
   $$('[data-ref]').forEach(b=>b.onclick=()=>respond(b.dataset.ref,'refused'));
   $$('[data-reopen]').forEach(b=>b.onclick=()=>respond(b.dataset.reopen,'pending'));
+  $$('[data-sick]').forEach(b=>b.onclick=()=>viewSickDoc(D.requests.find(x=>x.id===b.dataset.sick)));
 }
 async function respond(id,status){
   const r=D.requests.find(x=>x.id===id); if(!r) return;
@@ -999,10 +1001,11 @@ function renderAbsences(){
     list.map(a=>{ const e=emp(a.empId), n=absDays(a,a.from,a.to||a.from);
       return `<tr><td><span class="dot" style="background:${esc(e?.color||'#999')}"></span> ${esc(e?.name||'?')}</td><td>${esc(ABS_TYPES[a.type]?.label||a.type)}</td>
       <td>${esc(fmtDay(a.from,true))}</td><td>${esc(fmtDay(a.to||a.from,true))}</td><td>${n} ${ABS_TYPES[a.type]?.unit==='calendaires'?'j. cal.':'j. ouvr.'}</td><td class="small">${esc(a.note||'')}${a.requestId?' <span class="muted">(demande)</span>':''}</td>
-      <td style="text-align:right;white-space:nowrap"><button class="btn sm" data-edabs="${esc(a.id)}">Modifier</button></td></tr>`; }).join('')+`</tbody></table></div>`;
+      <td style="text-align:right;white-space:nowrap">${(()=>{ const rq=a.requestId&&D.requests.find(x=>x.id===a.requestId); return rq&&rq.file?`<button class="btn sm" data-sick="${esc(rq.id)}" title="Arrêt de travail">📎</button> `:''; })()}<button class="btn sm" data-edabs="${esc(a.id)}">Modifier</button></td></tr>`; }).join('')+`</tbody></table></div>`;
   $('#main').innerHTML=h; bindTop(); renderFoot();
   $('#addAbs').onclick=()=>editAbsence(null);
   $$('[data-af]').forEach(b=>b.onclick=()=>{absFilter=b.dataset.af;render();});
+  $$('[data-sick]').forEach(b=>b.onclick=()=>viewSickDoc(D.requests.find(x=>x.id===b.dataset.sick)));
   $$('[data-edabs]').forEach(b=>b.onclick=()=>editAbsence(D.absences.find(a=>a.id===b.dataset.edabs)));
 }
 function editAbsence(a){
@@ -1033,64 +1036,109 @@ function editAbsence(a){
 /* =========================================================
    Justificatifs de transport (v1.8) — envoyés par l'équipe depuis le téléphone
    ========================================================= */
-const RTYPES={navigo_mois:'Navigo mois',navigo_semaine:'Navigo semaine',navigo_annuel:'Navigo annuel',ticket:'Ticket / trajet',autre:'Autre'};
+const RTYPES={navigo_mois:'Navigo mois',navigo_semaine:'Navigo semaine',navigo_annuel:'Navigo annuel',ticket:'Ticket / trajet',autre:'Autre transport',
+  doc_absence:'Justificatif d\'absence',doc_attestation:'Attestation',doc_autre:'Autre document'};
+const isDocType = t => /^doc_/.test(t);
 const RSTATUS={pending:'À valider',approved:'Validé',refused:'Refusé'};
 let trMonth=todayIso().slice(0,7);
-const receiptsOf=(empId,month)=>(D.receipts||[]).filter(r=>r.empId===empId&&r.month===month&&r.status!=='refused');
+const receiptsOf=(empId,month)=>(D.receipts||[]).filter(r=>r.empId===empId&&r.month===month&&r.status!=='refused'&&!isDocType(r.type));
 /* justificatifs joints à l'envoi : non refusés, des personnes du récap (les postes « hors récap » sont gérés à part) */
-const receiptsFor=(month,empIds)=>(D.receipts||[]).filter(r=>r.month===month&&r.status!=='refused'&&(!empIds||empIds.includes(r.empId)));
-function renderTransport(){
-  const [y,m]=trMonth.split('-').map(Number), label=new Date(y,m-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
-  const list=(D.receipts||[]).filter(r=>r.month===trMonth).sort((a,b)=>((emp(a.empId)?.name||'')+a.date).localeCompare((emp(b.empId)?.name||'')+b.date));
-  const inc=D.employees.filter(e=>inRecap(e)).map(e=>e.id), toSend=receiptsFor(trMonth,inc);
-  let h=topBar('Transport',`<input type="month" id="tm" value="${trMonth}" style="width:170px">`);
-  h+=`<div class="top noprint" style="margin-top:-6px"><button class="btn primary" id="tr-send" ${toSend.length?'':'disabled'}>✉️ Envoyer au comptable (${toSend.length})</button>
-    <span class="muted small">Passes Navigo, tickets… envoyés par l'équipe depuis le téléphone (onglet Transport du portail). Ils partent aussi avec le récap paie si la case est cochée.</span></div>`;
+/* arrêts maladie (demandes) dont la période touche le mois : joints à l'envoi s'ils ont un document */
+const sickOverlap=(month,empIds)=>D.requests.filter(r=>r.type==='maladie'&&r.status!=='refused'&&r.status!=='cancelled'&&r.dateFrom<=month+'-31'&&(r.dateTo||r.dateFrom)>=month+'-01'&&(!empIds||empIds.includes(r.empId)));
+const sickDocsFor=(month,empIds)=>sickOverlap(month,empIds).filter(r=>r.file);
+const sickMissing=(month,empIds)=>sickOverlap(month,empIds).filter(r=>!r.file);
+const receiptsFor=(month,empIds)=>(D.receipts||[]).filter(r=>r.month===month&&r.status!=='refused'&&!isDocType(r.type)&&(!empIds||empIds.includes(r.empId)));
+const otherDocsFor=(month,empIds)=>(D.receipts||[]).filter(r=>r.month===month&&r.status!=='refused'&&isDocType(r.type)&&(!empIds||empIds.includes(r.empId)));
+let docMonth=trMonth;
+function renderDocs(){
+  const [y,m]=docMonth.split('-').map(Number), label=new Date(y,m-1,1).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  const inc=D.employees.filter(e=>inRecap(e)).map(e=>e.id);
+  const byName=(a,b)=>((emp(a.empId)?.name||'')+(a.date||a.dateFrom||'')).localeCompare((emp(b.empId)?.name||'')+(b.date||b.dateFrom||''));
+  const tr=(D.receipts||[]).filter(r=>r.month===docMonth&&!isDocType(r.type)).sort(byName);
+  const od=(D.receipts||[]).filter(r=>r.month===docMonth&&isDocType(r.type)).sort(byName);
+  const sk=sickOverlap(docMonth).sort(byName);
+  const n={transport:receiptsFor(docMonth,inc).length,sick:sickDocsFor(docMonth,inc).length,other:otherDocsFor(docMonth,inc).length};
+  let h=topBar('Documents',`<input type="month" id="tm" value="${docMonth}" style="width:170px">`);
+  h+=`<div class="top noprint" style="margin-top:-6px"><button class="btn primary" id="tr-send" ${n.transport+n.sick+n.other?'':'disabled'}>✉️ Envoyer au comptable…</button>
+    <span class="muted small">Envoyés par l'équipe depuis le téléphone (onglet Documents du portail). Ils peuvent aussi partir avec le récap paie.</span></div>`;
   if(!D.config.apiUrl) h+=`<div class="card help">Connectez d'abord l'app à Google (onglet <b>Connexion</b>).</div>`;
-  if(!list.length) h+=`<div class="card muted">Aucun justificatif pour ${esc(label)}.</div>`;
+  const who=e=>`<span class="dot" style="background:${esc(e?.color||'#999')}"></span> ${esc(e?.name||'?')}${e&&!inRecap(e)?' <span class="small muted">(hors récap)</span>':''}`;
+  const actions=r=>`<button class="btn sm" data-rview="${esc(r.id)}">Voir</button>
+    ${r.status!=='approved'?`<button class="btn sm" data-rok="${esc(r.id)}">Valider</button>`:''}${r.status!=='refused'?`<button class="btn sm danger" data-rno="${esc(r.id)}">Refuser</button>`:`<button class="btn sm" data-rre="${esc(r.id)}">Rétablir</button>`}`;
+  const status=r=>`<span class="badge ${esc(r.status)}">${esc(RSTATUS[r.status]||r.status)}</span>${r.response?`<div class="small muted">${esc(r.response)}</div>`:''}`;
+  // Transport
+  h+=`<div class="card"><h3>🎫 Transport</h3>`;
+  if(!tr.length) h+=`<p class="muted" style="margin:0">Aucun justificatif pour ${esc(label)}.</p>`;
   else{
-    const per={}; list.filter(r=>r.status!=='refused').forEach(r=>per[r.empId]=(per[r.empId]||0)+(+r.amount||0));
-    h+=`<div class="card"><table class="list trt"><thead><tr><th>Personne</th><th>Justificatif</th><th>Date</th><th style="text-align:right">Montant</th><th>Statut</th><th></th></tr></thead><tbody>`+
-      list.map(r=>{ const e=emp(r.empId);
-        return `<tr><td><span class="dot" style="background:${esc(e?.color||'#999')}"></span> ${esc(e?.name||'?')}${e&&!inRecap(e)?' <span class="small muted">(hors récap)</span>':''}</td>
-        <td>${esc(RTYPES[r.type]||r.type)}${r.mime==='application/pdf'?' <span class="small muted">PDF</span>':''}${r.note?`<div class="small muted">${esc(r.note)}</div>`:''}</td>
-        <td>${r.date?esc(fmtDay(r.date)):''}</td><td style="text-align:right">${num(+r.amount||0)} €</td>
-        <td><span class="badge ${esc(r.status)}">${esc(RSTATUS[r.status]||r.status)}</span>${r.response?`<div class="small muted">${esc(r.response)}</div>`:''}</td>
-        <td style="text-align:right;white-space:nowrap"><button class="btn sm" data-rview="${esc(r.id)}">Voir</button>
-          ${r.status!=='approved'?`<button class="btn sm" data-rok="${esc(r.id)}">Valider</button>`:''}${r.status!=='refused'?`<button class="btn sm danger" data-rno="${esc(r.id)}">Refuser</button>`:`<button class="btn sm" data-rre="${esc(r.id)}">Rétablir</button>`}</td></tr>`; }).join('')+
-      `</tbody></table><p class="small muted" style="margin:10px 0 0">Totaux (hors refusés) : ${Object.entries(per).map(([k,v])=>`<b>${esc(emp(k)?.name||'?')}</b> ${num(v)} €`).join(' · ')||'—'}</p></div>`;
+    const per={}; tr.filter(r=>r.status!=='refused').forEach(r=>per[r.empId]=(per[r.empId]||0)+(+r.amount||0));
+    h+=`<table class="list trt"><thead><tr><th>Personne</th><th>Justificatif</th><th>Date</th><th style="text-align:right">Montant</th><th>Statut</th><th></th></tr></thead><tbody>`+
+      tr.map(r=>`<tr><td>${who(emp(r.empId))}</td><td>${esc(RTYPES[r.type]||r.type)}${r.mime==='application/pdf'?' <span class="small muted">PDF</span>':''}${r.note?`<div class="small muted">${esc(r.note)}</div>`:''}</td>
+        <td>${r.date?esc(fmtDay(r.date)):''}</td><td style="text-align:right">${num(+r.amount||0)} €</td><td>${status(r)}</td><td style="text-align:right;white-space:nowrap">${actions(r)}</td></tr>`).join('')+
+      `</tbody></table><p class="small muted" style="margin:10px 0 0">Totaux (hors refusés) : ${Object.entries(per).map(([k,v])=>`<b>${esc(emp(k)?.name||'?')}</b> ${num(v)} €`).join(' · ')||'—'}</p>`;
   }
+  h+=`</div>`;
+  // Arrêts de travail
+  h+=`<div class="card"><h3>🤒 Arrêts de travail</h3>`;
+  if(!sk.length) h+=`<p class="muted" style="margin:0">Aucun arrêt maladie sur ${esc(label)}.</p>`;
+  else h+=`<table class="list trt"><thead><tr><th>Personne</th><th>Période</th><th>Demande</th><th></th></tr></thead><tbody>`+
+    sk.map(r=>`<tr><td>${who(emp(r.empId))}</td><td>${esc(fmtDay(r.dateFrom))}${r.dateTo&&r.dateTo!==r.dateFrom?' → '+esc(fmtDay(r.dateTo)):''}</td>
+      <td><span class="badge ${esc(r.status)}">${esc(STATUS[r.status]||r.status)}</span></td>
+      <td style="text-align:right;white-space:nowrap">${r.file?`<button class="btn sm" data-sick="${esc(r.id)}">📎 Voir l'arrêt</button>`:'<span class="small warnline">arrêt pas encore reçu</span>'}</td></tr>`).join('')+`</tbody></table>`;
+  h+=`</div>`;
+  // Autres documents
+  h+=`<div class="card"><h3>📄 Autres documents</h3>`;
+  if(!od.length) h+=`<p class="muted" style="margin:0">Aucun autre document pour ${esc(label)}.</p>`;
+  else h+=`<table class="list trt"><thead><tr><th>Personne</th><th>Document</th><th>Date</th><th>Statut</th><th></th></tr></thead><tbody>`+
+    od.map(r=>`<tr><td>${who(emp(r.empId))}</td><td>${esc(RTYPES[r.type]||r.type)}${r.mime==='application/pdf'?' <span class="small muted">PDF</span>':''}${r.note?`<div class="small muted">${esc(r.note)}</div>`:''}</td>
+      <td>${r.date?esc(fmtDay(r.date)):''}</td><td>${status(r)}</td><td style="text-align:right;white-space:nowrap">${actions(r)}</td></tr>`).join('')+`</tbody></table>`;
+  h+=`</div>`;
   $('#main').innerHTML=h; bindTop(); renderFoot();
-  $('#tm').onchange=e=>{ if(e.target.value){ trMonth=e.target.value; render(); } };
-  const respondR=async(id,status,response)=>{ try{ const r=await api({action:'receiptRespond',id,status,response:response||''}); D.receipts=r.receipts; save(); render(); }catch(e){ toast(e.message,true); } };
+  $('#tm').onchange=e=>{ if(e.target.value){ docMonth=e.target.value; render(); } };
+  const respondR=async(id,st,response)=>{ try{ const r=await api({action:'receiptRespond',id,status:st,response:response||''}); D.receipts=r.receipts; save(); render(); }catch(e){ toast(e.message,true); } };
   $$('[data-rok]').forEach(b=>b.onclick=()=>respondR(b.dataset.rok,'approved'));
   $$('[data-rre]').forEach(b=>b.onclick=()=>respondR(b.dataset.rre,'pending'));
-  $$('[data-rno]').forEach(b=>b.onclick=()=>modal(`<h2>Refuser le justificatif</h2><label>Motif (visible par la personne)</label><input type="text" id="rr-why" maxlength="200" placeholder="ex. photo illisible, mauvais mois…">
+  $$('[data-rno]').forEach(b=>b.onclick=()=>modal(`<h2>Refuser le document</h2><label>Motif (visible par la personne)</label><input type="text" id="rr-why" maxlength="200" placeholder="ex. photo illisible, mauvais mois…">
       <div class="actions"><span class="spacer"></span><button class="btn" id="rr-c">Annuler</button><button class="btn primary" id="rr-ok">Refuser</button></div>`,
     (bg,close)=>{ $('#rr-c',bg).onclick=close; $('#rr-ok',bg).onclick=()=>{ const why=$('#rr-why',bg).value.trim(); close(); respondR(b.dataset.rno,'refused',why); }; }));
   $$('[data-rview]').forEach(b=>b.onclick=()=>viewReceipt((D.receipts||[]).find(r=>r.id===b.dataset.rview)));
-  $('#tr-send').onclick=async()=>{
+  $$('[data-sick]').forEach(b=>b.onclick=()=>viewSickDoc(D.requests.find(x=>x.id===b.dataset.sick)));
+  $('#tr-send').onclick=()=>{
     const to=D.settings.accountantEmail; if(!to){ toast('Renseignez l\'e-mail du cabinet dans Magasin.',true); return; }
-    if(!confirm(`Envoyer les ${toSend.length} justificatif(s) de ${label} à ${to} ?`)) return;
-    const bt=$('#tr-send'); bt.disabled=true; bt.textContent='Envoi…';
-    try{ const r=await api({action:'sendReceipts',to,cc:D.settings.notifyEmail||'',storeName:D.settings.storeName,period:label,month:trMonth,empIds:inc}); toast(`${r.count} justificatif(s) envoyé(s) ✓`); }
-    catch(e){ toast('Envoi impossible : '+e.message,true); }
-    render();
+    const row=(k,lab)=>`<label style="display:flex;gap:8px;align-items:center;color:var(--ink);margin:6px 0"><input type="checkbox" data-w="${k}" ${n[k]?'checked':'disabled'}> ${lab} (${n[k]})</label>`;
+    modal(`<h2>Envoyer au comptable</h2><div class="muted">Documents de ${esc(label)} → ${esc(to)}. Les refusés ne partent jamais ; les personnes « hors récap » ne sont pas incluses.</div>
+      ${row('sick','Arrêts de travail')}${row('transport','Justificatifs de transport')}${row('other','Autres documents')}
+      <div class="actions"><span class="spacer"></span><button class="btn" id="sd-c">Annuler</button><button class="btn primary" id="sd-ok">Envoyer</button></div>`,
+    (bg,close)=>{ $('#sd-c',bg).onclick=close;
+      $('#sd-ok',bg).onclick=async()=>{ const what={}; $$('[data-w]',bg).forEach(c=>what[c.dataset.w]=c.checked);
+        if(!what.sick&&!what.transport&&!what.other){ toast('Rien à envoyer.',true); return; }
+        const bt=$('#sd-ok',bg); bt.disabled=true; bt.textContent='Envoi…';
+        try{ const r=await api({action:'sendReceipts',to,cc:D.settings.notifyEmail||'',storeName:D.settings.storeName,period:label,month:docMonth,empIds:inc,what}); toast(`${r.count} document(s) envoyé(s) ✓`); close(); }
+        catch(e){ toast('Envoi impossible : '+e.message,true); bt.disabled=false; bt.textContent='Envoyer'; } }; });
   };
 }
-async function viewReceipt(r){
+function viewReceipt(r){
   if(!r) return;
-  modal(`<h2>${esc(emp(r.empId)?.name||'?')} — ${esc(RTYPES[r.type]||r.type)}</h2><div class="muted">${r.date?esc(fmtDay(r.date,true))+' · ':''}${num(+r.amount||0)} €${r.note?' · '+esc(r.note):''}</div>
+  viewDoc(`${esc(emp(r.empId)?.name||'?')} — ${esc(RTYPES[r.type]||r.type)}`,`${r.date?esc(fmtDay(r.date,true))+' · ':''}${num(+r.amount||0)} €${r.note?' · '+esc(r.note):''}`,
+    {action:'receiptFile',id:r.id},`${r.month}-${(emp(r.empId)?.name||'justificatif').replace(/[^\w-]+/g,'_')}-${r.type}`);
+}
+/* v1.9 : arrêt de travail joint à une demande « Arrêt maladie » */
+function viewSickDoc(req){
+  if(!req) return;
+  viewDoc(`${esc(emp(req.empId)?.name||'?')} — arrêt de travail`,`${esc(fmtDay(req.dateFrom,true))}${req.dateTo&&req.dateTo!==req.dateFrom?' → '+esc(fmtDay(req.dateTo,true)):''}`,
+    {action:'requestFile',id:req.id},`arret-${req.dateFrom}-${(emp(req.empId)?.name||'').replace(/[^\w-]+/g,'_')}`);
+}
+async function viewDoc(title,sub,body,fname){
+  modal(`<h2>${title}</h2><div class="muted">${sub}</div>
     <div id="rv" style="margin-top:12px;text-align:center" class="muted">Chargement…</div>
     <div class="actions"><a class="btn" id="rv-dl" hidden>Télécharger</a><span class="spacer"></span><button class="btn primary" id="rv-c">Fermer</button></div>`,
   async (bg,close)=>{
     $('#rv-c',bg).onclick=close; bg.querySelector('.modal').style.width='760px';
     try{
-      const f=await api({action:'receiptFile',id:r.id});
+      const f=await api(body);
       const bin=atob(f.data), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
       const url=URL.createObjectURL(new Blob([u8],{type:f.mime}));
       $('#rv',bg).innerHTML=f.mime==='application/pdf'?`<iframe src="${url}" style="width:100%;height:65vh;border:1px solid var(--line);border-radius:8px"></iframe>`:`<img src="${url}" alt="Justificatif" style="max-width:100%;max-height:65vh;border-radius:8px;border:1px solid var(--line)">`;
-      const dl=$('#rv-dl',bg); dl.hidden=false; dl.href=url; dl.download=`${r.month}-${(emp(r.empId)?.name||'justificatif').replace(/[^\w-]+/g,'_')}-${r.type}.${f.mime==='application/pdf'?'pdf':'jpg'}`;
+      const dl=$('#rv-dl',bg); dl.hidden=false; dl.href=url; dl.download=`${fname}.${f.mime==='application/pdf'?'pdf':'jpg'}`;
     }catch(e){ $('#rv',bg).innerHTML='<span class="warnline">'+esc(e.message)+'</span>'; }
   });
 }
@@ -1098,7 +1146,7 @@ async function viewReceipt(r){
 /* =========================================================
    Récap paie (pour le cabinet comptable)
    ========================================================= */
-let payMonth=todayIso().slice(0,7), payNotes='', payReceipts=true;
+let payMonth=todayIso().slice(0,7), payNotes='', payReceipts=true, paySick=true, payOther=true;
 const num = (x,d=2) => (Math.round(x*100)/100).toFixed(d).replace('.',',');
 function monthBounds(ym){ const [y,m]=ym.split('-').map(Number); return {from:ym+'-01',to:iso(new Date(y,m,0))}; }
 function overtimeOf(h,c){ // heures sup. (temps plein) ou complémentaires (temps partiel) d'une semaine
@@ -1161,6 +1209,13 @@ function renderPayroll(){
       return `<p class="small noprint" style="margin:4px 0 10px"><label style="display:inline-flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-size:13px"><input type="checkbox" id="pay-rc" ${payReceipts&&rc.length?'checked':''} ${rc.length?'':'disabled'}>
         Joindre les justificatifs de transport à l'envoi (${rc.length?rc.length+' pour ce mois, '+num(rc.reduce((a,x)=>a+(+x.amount||0),0))+' €':'aucun pour ce mois'})</label>
         ${pend?` <span class="warnline" style="font-weight:400">· ${pend} pas encore validé(s) <a href="#" id="pay-trgo">voir</a></span>`:''}</p>`; })()}
+    ${(()=>{ const sk=sickDocsFor(payMonth,R.rows.map(r=>r.id)), miss=sickMissing(payMonth,R.rows.map(r=>r.id));
+      return `<p class="small noprint" style="margin:-6px 0 10px"><label style="display:inline-flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-size:13px"><input type="checkbox" id="pay-sk" ${paySick&&sk.length?'checked':''} ${sk.length?'':'disabled'}>
+        Joindre les arrêts de travail (${sk.length?sk.length+' : '+[...new Set(sk.map(x=>emp(x.empId)?.name||'?'))].map(esc).join(', '):'aucun pour ce mois'})</label>
+        ${miss.length?` <span class="warnline" style="font-weight:400">· arrêt pas encore reçu : ${miss.map(x=>esc(emp(x.empId)?.name||'?')).join(', ')}</span>`:''}</p>`; })()}
+    ${(()=>{ const od=otherDocsFor(payMonth,R.rows.map(r=>r.id));
+      return `<p class="small noprint" style="margin:-6px 0 10px"><label style="display:inline-flex;gap:8px;align-items:center;margin:0;color:var(--ink);font-size:13px"><input type="checkbox" id="pay-od" ${payOther&&od.length?'checked':''} ${od.length?'':'disabled'}>
+        Joindre les autres documents (${od.length?od.length+' : '+od.map(x=>esc((emp(x.empId)?.name||'?')+' – '+(RTYPES[x.type]||''))).join(', '):'aucun pour ce mois'})</label></p>`; })()}
     ${unfilled?`<p class="warnline small noprint">${unfilled} créneau(x) passé(s) sans « Réalisé » renseigné : comptés comme faits comme prévu.</p>`:''}
     <div style="overflow-x:auto"><table class="list recap"><thead><tr>${T.summary.header.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${T.summary.rows.map(r=>`<tr>${r.map((c,i)=>`<td${i>=3&&i<17?' class="n"':''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="printonly" id="pay-notes-print" style="white-space:pre-wrap">${payNotes?'<b>Commentaire :</b> '+esc(payNotes):''}</p>
@@ -1173,7 +1228,9 @@ function renderPayroll(){
   $('#pay-print').onclick=()=>window.print();
   if($('#pay-pdf')) $('#pay-pdf').onclick=()=>savePdf(`recap-paie-${payMonth}.pdf`);
   $('#pay-rc').onchange=e=>{ payReceipts=e.target.checked; };
-  if($('#pay-trgo')) $('#pay-trgo').onclick=ev=>{ ev.preventDefault(); trMonth=payMonth; view='transport'; render(); };
+  $('#pay-sk').onchange=e=>{ paySick=e.target.checked; };
+  $('#pay-od').onchange=e=>{ payOther=e.target.checked; };
+  if($('#pay-trgo')) $('#pay-trgo').onclick=ev=>{ ev.preventDefault(); docMonth=payMonth; view='docs'; render(); };
   if($('#pay-roles')) $('#pay-roles').onclick=ev=>{ ev.preventDefault(); editRoles(); };
   $('#pay-csv').onclick=()=>{
     const q=v=>{ v=String(v??''); return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
@@ -1183,11 +1240,11 @@ function renderPayroll(){
   };
   $('#pay-send').onclick=async()=>{
     const to=D.settings.accountantEmail; if(!to){ toast('Renseignez l\'e-mail du cabinet dans Magasin.',true); return; }
-    const rc=payReceipts?receiptsFor(payMonth,R.rows.map(r=>r.id)):[];
-    if(!confirm(`Envoyer le récap de ${label}${rc.length?' et '+rc.length+' justificatif(s) de transport':''} à ${to}${D.settings.notifyEmail?' (copie à '+D.settings.notifyEmail+')':''} ?`)) return;
+    const rc=payReceipts?receiptsFor(payMonth,R.rows.map(r=>r.id)):[], sk=paySick?sickDocsFor(payMonth,R.rows.map(r=>r.id)):[], od=payOther?otherDocsFor(payMonth,R.rows.map(r=>r.id)):[];
+    if(!confirm(`Envoyer le récap de ${label}${sk.length?', '+sk.length+' arrêt(s) de travail':''}${rc.length?', '+rc.length+' justificatif(s) de transport':''}${od.length?', '+od.length+' autre(s) document(s)':''} à ${to}${D.settings.notifyEmail?' (copie à '+D.settings.notifyEmail+')':''} ?`)) return;
     const b=$('#pay-send'); b.disabled=true; b.textContent='Envoi…';
     try{
-      const r=await api({action:'sendRecap',to,cc:D.settings.notifyEmail||'',storeName:D.settings.storeName,period:label,month:payMonth,notes:payNotes,tables:T,receipts:rc.length?{month:payMonth,empIds:R.rows.map(r=>r.id)}:null});
+      const r=await api({action:'sendRecap',to,cc:D.settings.notifyEmail||'',storeName:D.settings.storeName,period:label,month:payMonth,notes:payNotes,tables:T,receipts:rc.length?{month:payMonth,empIds:R.rows.map(r=>r.id)}:null,sickDocs:sk.length?{month:payMonth,empIds:R.rows.map(r=>r.id)}:null,otherDocs:od.length?{month:payMonth,empIds:R.rows.map(r=>r.id)}:null});
       toast('Récap envoyé ✓ (Excel + PDF)'); D.meta.lastRecap={month:payMonth,at:new Date().toISOString(),url:r.url}; save();
     }catch(e){ toast('Envoi impossible : '+e.message,true); }
     b.disabled=false; b.textContent='✉️ Envoyer au comptable';
@@ -1465,7 +1522,7 @@ function mergeRequests(list){
 async function sync(manual){
   try{
     const r=await api({action:'pull'}); const n=mergeRequests(r.requests); if(Array.isArray(r.receipts)) D.receipts=r.receipts; save();
-    if(view==='transport'&&!manual){ render(); return; }
+    if(view==='docs'&&!manual){ render(); return; }
     if(manual) toast(n?`${n} nouvelle(s) demande(s)`:'Aucune nouvelle demande.');
     if(view==='requests'||manual) render(); else renderFoot();
   }catch(e){ if(manual) toast(e.message,true); }
